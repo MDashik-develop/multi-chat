@@ -83,7 +83,7 @@ class WhatsAppDriver extends MetaDriver
 
     public function subscribe(): void
     {
-        $account = $this->setting('whatsapp_business_account_id', 'WhatsApp Business Account ID');
+        $account = $this->setting('whatsapp_business_account_id', 'Messaging account ID');
 
         $this->call(fn ($http) => $http->post("/{$account}/subscribed_apps"));
     }

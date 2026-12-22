@@ -90,75 +90,163 @@
                 </ol>
             </section>
 
-            <section id="instagram" class="{{ $card }}">
+            @php($ifNew = 'hidden group-has-[#ig-new:checked]:list-item')
+            @php($ifLinked = 'hidden group-has-[#ig-linked:checked]:list-item')
+            <section id="instagram" class="group {{ $card }}">
                 <h2 class="mb-3 text-2xl font-semibold text-instagram">Instagram</h2>
-                <p class="{{ $untested }}">এই ধাপগুলো Meta-র ডকুমেন্টেশন দেখে লেখা, আসল অ্যাকাউন্টে এখনো পরীক্ষা করা হয়নি। বোতামের নাম একটু আলাদা হতে পারে।</p>
+                <p class="mb-5 rounded-md bg-whatsapp/10 px-4 py-3 text-sm text-whatsapp">এই ধাপগুলো আসল অ্যাকাউন্টে করে মেলানো (ডিসেম্বর ২০২৬)।</p>
+
+                <fieldset class="mb-6">
+                    <legend class="mb-2 font-semibold">আপনার Instagram কি আগে থেকেই Facebook-এর সাথে জোড়া?</legend>
+                    <div class="grid gap-2 sm:grid-cols-2">
+                        @foreach (['ig-new' => ['না, জোড়া নেই', 'নতুন করে কানেক্ট করব'], 'ig-linked' => ['হ্যাঁ, জোড়া আছে', 'Page বা portfolio-তে আগে থেকেই আছে']] as $id => [$label, $hint])
+                            <label class="flex cursor-pointer items-start gap-3 rounded-md border border-line p-3 has-checked:border-brand has-checked:bg-brand/10">
+                                <input class="mt-1.5 accent-brand" type="radio" name="ig-start" id="{{ $id }}" @checked($id === 'ig-new')>
+                                <span><b class="block">{{ $label }}</b><span class="text-sm text-soft">{{ $hint }}</span></span>
+                            </label>
+                        @endforeach
+                    </div>
+                </fieldset>
+
                 <ol class="steps">
-                    <x-step title="Instagram অ্যাকাউন্ট ঠিক করুন">
-                        <p>Instagram অ্যাপের সেটিংস থেকে অ্যাকাউন্টটা Business বা Creator-এ বদলে নিন। Facebook Page লাগবে না, আর Meta-তে যে Facebook দিয়ে ঢুকেছেন তার সাথে আগে থেকে জোড়া না থাকলেও চলবে।</p>
+                    <x-step title="Professional অ্যাকাউন্ট করুন">
+                        <p>Instagram অ্যাপের সেটিংস থেকে অ্যাকাউন্টটা Business বা Creator-এ বদলে নিন। আগে থেকেই তাই থাকলে পরের ধাপে যান।</p>
                     </x-step>
-                    <x-step title="Business portfolio-তে যোগ করুন">
-                        <p><a href="https://business.facebook.com/settings" target="_blank" rel="noopener">Meta Business Settings</a>-এ অ্যাপের সেই একই portfolio বেছে নিন। <b>Accounts &gt; Instagram accounts &gt; Add</b> চেপে Instagram-এ লগইন করুন।</p>
-                        <p>অ্যাকাউন্টটা personal হলে বা অন্য portfolio-তে থাকলে পরে তালিকায় দেখাবে না।</p>
+                    <x-step :class="$ifNew" title="Business portfolio-তে যোগ করুন">
+                        <p><a href="https://business.facebook.com/settings" target="_blank" rel="noopener">Meta Business Settings</a>-এ সেই portfolio বেছে নিন যেটায় আপনার Meta অ্যাপ আছে।</p>
+                        <p><b>Accounts &gt; Instagram accounts &gt; Add</b> চেপে আপনার Instagram-এ লগইন করুন। Facebook Page লাগবে না।</p>
+                        <p>শেষে “adding this profile to the People list?” সুইচটা <b>বন্ধ রেখেই</b> <b>Done</b> চাপুন।</p>
+                    </x-step>
+                    <x-step :class="$ifLinked" title="Portfolio-তে আছে কি না দেখুন">
+                        <p><a href="https://business.facebook.com/settings" target="_blank" rel="noopener">Meta Business Settings</a>-এ আপনার Meta অ্যাপের portfolio বেছে <b>Accounts &gt; Instagram accounts</b> খুলুন।</p>
+                        <ul>
+                            <li><b>তালিকায় থাকলে:</b> কিছু করতে হবে না, পরের ধাপে যান।</li>
+                            <li><b>না থাকলে:</b> শুধু Page-এর সাথে জোড়া আছে। <b>Add</b> চেপে Instagram-এ লগইন করে যোগ করুন।</li>
+                            <li><b>অন্য portfolio-তে থাকলে:</b> আগে সেখান থেকে সরান, অথবা সেই portfolio দিয়েই Meta অ্যাপ বানান।</li>
+                        </ul>
                     </x-step>
                     <x-step title="Unified login পেজ খুলুন">
                         <p>Meta-তে <b>Use cases &gt; Manage messaging &amp; content on Instagram &gt; Customize &gt; API setup with Unified login</b>।</p>
-                        <p>পুরোনো ভিডিও বা লেখায় “API setup with Instagram login” দেখাতে পারে। নতুন অ্যাপে তার জায়গায় এটাই আসে। “Facebook login”-টা নেবেন না।</p>
+                        <p>পুরোনো ভিডিওতে “API setup with Instagram login” দেখাতে পারে, নতুন অ্যাপে সেটা আর নেই। Instagram আগে থেকে জোড়া থাকলেও “Facebook login”-টা নেবেন না।</p>
                     </x-step>
-                    <x-step title="Configuration বানান">
-                        <p>চাইলে <b>Create new configuration</b> চাপুন। <code>instagram_basic</code> আর <code>instagram_manage_messages</code> যেন থাকে, তারপর <b>Use this configuration</b>।</p>
-                        <p>Redirect URL চাইলে এই সাইটের ঠিকানা দিন: <code>{{ url('/') }}</code></p>
+                    <x-step title="1. Configure your app">
+                        <p>Configuration বানিয়ে সিলেক্ট করুন। পাশে <b>Instagram Login Compatible</b> আর <b>Selected</b> লেখা থাকবে।</p>
+                        <p><b>Register a new redirect URL</b> ঘরে <code>{{ url('/') }}/</code> দিয়ে <b>Save</b> চাপুন। নিচের Login URL এখানে লাগবে না।</p>
                     </x-step>
-                    <x-step title="Tester হিসেবে যোগ করে token নিন">
-                        <p><b>Generate access tokens</b> অংশে <b>Add account</b> চেপে আপনার Instagram অ্যাকাউন্টকে <b>Instagram Tester</b> হিসেবে invite করুন।</p>
-                        <p>ব্রাউজারে সেই Instagram অ্যাকাউন্টে ঢুকে <b>Settings &gt; Website permissions &gt; Apps and websites &gt; Tester Invites</b> থেকে Accept করুন।</p>
+                    <x-step title="2. Generate access tokens: Tester যোগ করুন">
+                        <p><b>Add account</b> চাপলে role বাছার একটা বক্স আসবে।</p>
+                        <ul>
+                            <li>সবার নিচের <b>Instagram Tester</b> বেছে নিন। Administrator বা Tester নয়।</li>
+                            <li>Instagram <b>username</b> লিখুন, সংখ্যার ID নয়। তালিকা থেকে বেছে <b>Add</b> চাপুন।</li>
+                        </ul>
+                    </x-step>
+                    <x-step title="Instagram থেকে Accept করুন">
+                        <p>ব্রাউজারে instagram.com-এ ওই অ্যাকাউন্টে ঢুকে <b>Settings &gt; Website permissions &gt; Apps and websites &gt; Tester Invites</b> থেকে <b>Accept</b> করুন।</p>
+                    </x-step>
+                    <x-step title="Token নিন">
                         <p>Meta-র পেজ রিফ্রেশ করে <b>Generate token</b> চাপুন, portfolio ও Instagram অ্যাকাউন্ট বেছে নিন। Token একবারই দেখায়, তখনই কপি করুন।</p>
-                    </x-step>
-                    <x-step title="Webhook বসান">
-                        <p>একই পেজের <b>Configure webhooks</b> অংশে:</p>
-                        @include('partials.webhook')
-                        <p>Field চালু করুন: <code>messages</code>, <code>messaging_postbacks</code>, <code>messaging_seen</code>।</p>
+                        <p>পাশের <b>Webhook Subscription</b> সুইচ <b>On</b> রাখুন।</p>
                     </x-step>
                     <x-step title="সেভ করে কানেক্ট করুন">
-                        <p><a href="{{ route('settings') }}#instagram">সেটিংসের Instagram অংশে</a> token সেভ করে <b>কানেক্ট ও যাচাই করুন</b> চাপুন। Account ID নিজে থেকেই বসে যাবে।</p>
+                        <p><a href="{{ route('settings') }}#instagram">সেটিংসের Instagram অংশে</a> token সেভ করে <b>কানেক্ট ও যাচাই করুন</b> চাপুন। “কানেক্টেড: @আপনার_নাম” দেখাবে, Account ID নিজে থেকেই বসবে।</p>
+                    </x-step>
+                    <x-step title="3. Configure webhooks">
+                        <p>“কানেক্টেড” দেখালেও এটা না করলে মেসেজ আসবে না। এই দুইটা মান দিয়ে <b>Verify and save</b> চাপুন:</p>
+                        @include('partials.webhook')
+                        <p>সেভ হলে নিচে field-এর তালিকা আসবে। ডান পাশের <b>Subscribe</b> কলামে এই তিনটার সুইচ চালু করুন, লেখা বদলে <b>Subscribed</b> হবে:</p>
+                        <ul>
+                            <li><code>messages</code>: নতুন মেসেজ। এটা না থাকলে কিছুই আসবে না</li>
+                            <li><code>messaging_postbacks</code>: বোতামে চাপ</li>
+                            <li><code>messaging_seen</code>: মেসেজ দেখেছে কি না</li>
+                        </ul>
+                        <p>বাকিগুলো বন্ধ থাকুক। <b>4. Complete App Review</b> শুধু নিজের Instagram-এর জন্য হলে লাগে না।</p>
                     </x-step>
                     <x-step title="পরীক্ষা করুন">
-                        <p>Instagram অ্যাপে মেসেজের সেটিংস থেকে <b>Allow access to messages</b> চালু করুন। তারপর অন্য একটা Instagram অ্যাকাউন্ট থেকে DM দিন, সম্ভব হলে সেটাকেও Tester করে নিন।</p>
-                        <p>Meta-র নিয়মে webhook পেতে অ্যাপ publish করা থাকতে হতে পারে। মেসেজ না এলে <a href="#live">সবার জন্য চালু</a> অংশ দেখুন।</p>
+                        <ul>
+                            <li>আগে Meta-তে <code>messages</code>-এর পাশের <b>Test</b> চাপুন। ইনবক্সে <code>random_text</code> লেখা একটা চ্যাট এলে webhook ঠিক আছে। ওটা নমুনা, রিপ্লাই দেবেন না।</li>
+                            <li>Instagram অ্যাপে মেসেজের সেটিংস থেকে <b>Allow access to messages</b> চালু করুন।</li>
+                            <li><b>অন্য একটা</b> Instagram অ্যাকাউন্ট থেকে DM দিন। সেটাকেও Instagram Tester করে নিলে ভালো।</li>
+                            <li>Instagram-এর <b>Requests</b> আর <b>Hidden requests</b> দেখুন। অচেনা কারও প্রথম মেসেজ সেখানে গেলে <b>Accept</b> করে তাকে আরেকটা মেসেজ দিতে বলুন।</li>
+                            <li><a href="{{ route('inbox') }}">ইনবক্সে</a> মেসেজ এলে সেখান থেকে রিপ্লাই দিন।</li>
+                        </ul>
+                        <p>Test আসে কিন্তু আসল DM আসে না? অ্যাপ publish করা লাগতে পারে, <a href="#live">সবার জন্য চালু</a> অংশ দেখুন।</p>
                     </x-step>
                 </ol>
             </section>
 
             <section id="whatsapp" class="{{ $card }}">
                 <h2 class="mb-3 text-2xl font-semibold text-whatsapp">WhatsApp</h2>
-                <p class="{{ $untested }}">এই ধাপগুলো Meta-র ডকুমেন্টেশন দেখে লেখা, আসল অ্যাকাউন্টে এখনো পরীক্ষা করা হয়নি। বোতামের নাম একটু আলাদা হতে পারে।</p>
+                <p class="{{ $untested }}">Meta-র ডিসেম্বর ২০২৬-এর ডকুমেন্টেশন দেখে লেখা, আসল অ্যাকাউন্টে এখনো পরীক্ষা করা হয়নি। বোতামের নাম একটু আলাদা হতে পারে।</p>
+
+                <div class="guide-text mb-6 rounded-md border border-line p-4">
+                    <h3 class="font-semibold">খরচ আগে জেনে নিন</h3>
+                    <ul class="mt-2">
+                        <li>কাস্টমারের পাঠানো মেসেজে কোনো খরচ নেই।</li>
+                        <li>২৪ ঘণ্টার মধ্যে দেওয়া রিপ্লাই প্রতি নম্বরে <b>মাসে ১০০০টা ফ্রি</b>, তারপর টাকা লাগে। নিয়মটা ১ অক্টোবর ২০২৬ থেকে।</li>
+                        <li>আসল নম্বরে Meta-র Billing-এ payment method যোগ করে রাখুন, না হলে ফ্রি সীমার পর মেসেজ যাবে না।</li>
+                    </ul>
+                    <p class="mt-2"><a href="https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing" target="_blank" rel="noopener">Meta-র বর্তমান দাম দেখুন</a></p>
+                </div>
+
+                <h3 class="mb-4 text-lg font-semibold">টেস্ট নম্বর দিয়ে শুরু</h3>
                 <ol class="steps">
                     <x-step title="API Setup খুলুন">
-                        <p>Meta-তে <b>Use cases &gt; Connect with customers through WhatsApp &gt; Customize &gt; API Setup</b>। এখানে একটা টেস্ট নম্বর পাবেন।</p>
-                        <p>নিজের চালু WhatsApp নম্বর এখনই যোগ করবেন না। আগে টেস্ট নম্বরে শিখে নিন।</p>
+                        <p>Meta-তে <b>Use cases &gt; Connect with customers through WhatsApp &gt; Customize</b>। <b>Quickstart</b> পেজ এলে <b>Start using the API</b> চাপুন, <b>API Setup</b> খুলবে।</p>
+                        <p>নিজের চালু WhatsApp নম্বর এখানে যোগ করবেন না। Meta একটা টেস্ট নম্বর দেবে, সেটাই নিন।</p>
+                    </x-step>
+                    <x-step title="Messaging account বেছে নিন">
+                        <p>তালিকা থেকে একটা বেছে নিন, না থাকলে <b>Create a WhatsApp Business account</b> চাপুন।</p>
                     </x-step>
                     <x-step title="তিনটা মান কপি করুন">
                         <ul>
-                            <li><b>Phone Number ID</b>: ফোন নম্বর নয়, আলাদা একটা ID</li>
-                            <li><b>WhatsApp Business Account ID</b></li>
-                            <li><b>Access Token</b>: এই পেজেরটা অল্প সময়েই শেষ হয়, শুধু পরীক্ষার জন্য</li>
+                            <li><b>Phone number ID</b>: টেস্ট নম্বরের নিচে থাকে। এটা ফোন নম্বর নয়</li>
+                            <li><b>Messaging account ID</b>: আগে এর নাম ছিল WhatsApp Business Account ID</li>
+                            <li><b>Access token</b>: <b>Generate access token</b> চেপে নিন। এটা কয়েক ঘণ্টাতেই শেষ হয়, শুধু পরীক্ষার জন্য</li>
                         </ul>
                     </x-step>
-                    <x-step title="নিজের নম্বর যোগ করুন">
-                        <p>টেস্ট নম্বর থেকে যাকে মেসেজ দেবেন, তার নম্বর প্রাপকের (To) তালিকায় যোগ করে কোড দিয়ে যাচাই করুন।</p>
+                    <x-step title="সেভ করে কানেক্ট করুন">
+                        <p><a href="{{ route('settings') }}#whatsapp">সেটিংসের WhatsApp অংশে</a> তিনটা মান সেভ করে <b>কানেক্ট ও যাচাই করুন</b> চাপুন।</p>
                     </x-step>
                     <x-step title="Webhook বসান">
-                        <p>WhatsApp-এর <b>Configuration</b> পেজে:</p>
+                        <p>একই Customize মেনুর <b>Configuration</b> পেজে এই দুইটা মান দিয়ে <b>Verify and save</b> চাপুন:</p>
                         @include('partials.webhook')
-                        <p>তারপর <code>messages</code> field চালু করুন।</p>
+                        <p>তারপর field-এর তালিকায় শুধু <code>messages</code> চালু করুন। মেসেজ আর “পৌঁছেছে/দেখেছে” খবর, দুটোই এটা দিয়ে আসে।</p>
                     </x-step>
-                    <x-step title="সেভ করে কানেক্ট করুন">
-                        <p><a href="{{ route('settings') }}#whatsapp">সেটিংসের WhatsApp অংশে</a> তিনটা মান সেভ করে <b>কানেক্ট ও যাচাই করুন</b> চাপুন। এরপর নিজের WhatsApp থেকে টেস্ট নম্বরে মেসেজ দিন।</p>
+                    <x-step title="নিজের ফোনে প্রথম মেসেজ পাঠান">
+                        <p><b>API Setup</b>-এ ফিরে <b>From</b>-এ টেস্ট নম্বর আর <b>To</b>-তে নিজের WhatsApp নম্বর দিন। নম্বর যাচাই করতে বললে কোডটা বসান, তারপর <b>Send message</b> চাপুন।</p>
                     </x-step>
-                    <x-step title="পরে স্থায়ী token বানান">
-                        <p>Meta Business Settings-এর <b>System users</b>-এ একজন user বানিয়ে তাকে অ্যাপ আর WhatsApp অ্যাকাউন্টের অনুমতি দিন। তারপর <code>whatsapp_business_messaging</code> ও <code>whatsapp_business_management</code> permission দিয়ে token বানান।</p>
+                    <x-step title="পরীক্ষা করুন">
+                        <p>ফোনে আসা ওই মেসেজের চ্যাটে কিছু লিখে পাঠান। কয়েক সেকেন্ডে <a href="{{ route('inbox') }}">ইনবক্সে</a> আসবে, সেখান থেকে রিপ্লাই দিন।</p>
+                        <p>Meta-র field তালিকার <b>Test</b> বোতাম দিয়ে WhatsApp পরীক্ষা করবেন না। ওটা অন্য একটা নম্বরের নমুনা পাঠায়, তাই ইনবক্সে দেখায় না।</p>
                     </x-step>
                 </ol>
+
+                <h3 class="mt-8 mb-4 text-lg font-semibold">সব চললে স্থায়ী token বানান</h3>
+                <ol class="steps">
+                    <x-step title="System user বানান">
+                        <p><a href="https://business.facebook.com/settings/" target="_blank" rel="noopener">Business Settings</a>-এ <b>Users &gt; System users &gt; Add</b>। একটা নাম দিয়ে role <b>Admin</b> নিন।</p>
+                    </x-step>
+                    <x-step title="অনুমতি দিন">
+                        <p>System user-টা বেছে <b>Assign assets</b> চাপুন, তারপর Full control অংশে:</p>
+                        <ul>
+                            <li>আপনার <b>App</b>: <b>Manage app</b></li>
+                            <li>আপনার <b>WhatsApp account</b>: <b>Manage WhatsApp Business accounts</b></li>
+                        </ul>
+                    </x-step>
+                    <x-step title="Token বানিয়ে বদলে দিন">
+                        <p><b>Generate token</b> চেপে অ্যাপ আর মেয়াদ বেছে নিন। এই তিনটা permission দিন: <code>business_management</code>, <code>whatsapp_business_management</code>, <code>whatsapp_business_messaging</code>।</p>
+                        <p>নতুন token <a href="{{ route('settings') }}#whatsapp">সেটিংসে</a> সেভ করে আবার <b>কানেক্ট ও যাচাই করুন</b> চাপুন।</p>
+                    </x-step>
+                </ol>
+
+                <div class="guide-text mt-8 space-y-2">
+                    <h3 class="text-lg font-semibold">পরে আসল নম্বর যোগ করতে চাইলে</h3>
+                    <ul>
+                        <li>নম্বরটা আপনার হতে হবে, আর তাতে SMS বা কল আসতে হবে।</li>
+                        <li>যে নম্বরে এখন WhatsApp বা WhatsApp Business অ্যাপ চলছে, সেটা আগে অ্যাপ থেকে মুছতে হয়। তাই <b>নতুন একটা নম্বর নেওয়াই নিরাপদ</b>।</li>
+                        <li>যাচাইয়ের পর নম্বরটা ৬ সংখ্যার PIN দিয়ে API-তে register করতে হয়।</li>
+                    </ul>
+                </div>
             </section>
 
             <section id="live" class="{{ $card }}">
@@ -196,6 +284,10 @@
                         'কানেক্টেড, কিন্তু মেসেজ আসে না' => 'Meta-তে messages field Subscribed আছে কি না দেখুন। তারপর App Secret আবার বসান, অন্য অ্যাপের Secret থাকলে সব মেসেজ বাতিল হয়।',
                         'নিজের মেসেজ আসে, অন্যদেরটা আসে না' => 'অ্যাপ এখনো সবার জন্য চালু হয়নি। App roles-এ তাদের যোগ করুন, অথবা “সবার জন্য চালু করা” অংশ দেখুন।',
                         'Token-এর মেয়াদ শেষ দেখায়' => 'Meta থেকে নতুন token বানিয়ে সেটিংসে সেভ করুন, তারপর আবার কানেক্ট চাপুন।',
+                        'Tester যোগ করতে গেলে “could not be resolved to a valid user ID or name” আসে' => 'Administrator সিলেক্ট করা আছে। সবার নিচের Instagram Tester বেছে, ID-র বদলে username দিন।',
+                        'Instagram-এর মেসেজ Hidden requests-এ চলে যায়' => 'Instagram নিজেই অচেনা বা সন্দেহজনক মেসেজ সেখানে পাঠায়। Accept করুন, আর Instagram-এর Settings-এ Hidden Words থেকে রিকোয়েস্ট ফিল্টার বন্ধ করে দেখুন।',
+                        'WhatsApp কানেক্টেড, কিন্তু মেসেজ আসে না' => 'Phone Number ID ঠিক আছে কি না দেখুন। অন্য নম্বরের ID থাকলে মেসেজ বাদ পড়ে। তারপর Configuration পেজে messages চালু আছে কি না দেখুন।',
+                        'WhatsApp কয়েক ঘণ্টা পর কাজ করা বন্ধ করে' => 'API Setup-এর অস্থায়ী token-এর মেয়াদ শেষ। WhatsApp অংশের শেষের দিকে স্থায়ী token বানানোর ধাপ আছে।',
                         'Instagram-এ (#200) disabled access দেখায়' => 'Instagram অ্যাপে মেসেজের সেটিংস থেকে Allow access to messages চালু করুন।',
                         'ভয়েস বা ছবিতে “ফাইল ডাউনলোড হচ্ছে” আটকে থাকে' => 'সার্ভার অংশের cron লাইনটা যোগ করা আছে কি না দেখুন।',
                         'ভয়েস রেকর্ড হয় না' => 'সাইটটা https দিয়ে খুলুন আর ব্রাউজারে মাইক্রোফোনের অনুমতি দিন।',

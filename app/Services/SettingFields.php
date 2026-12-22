@@ -47,8 +47,8 @@ class SettingFields
                 'docLabel' => 'WhatsApp ডকুমেন্টেশন',
                 'fields' => [
                     'whatsapp_phone_number_id' => ['label' => 'Phone Number ID', 'secret' => false, 'rules' => ['regex:/^\d+$/'], 'help' => 'WhatsApp > API Setup পেজে পাবেন। এটা ফোন নম্বর নয়, একটা আলাদা ID।'],
-                    'whatsapp_business_account_id' => ['label' => 'WhatsApp Business Account ID', 'secret' => false, 'rules' => ['regex:/^\d+$/'], 'help' => 'একই পেজে, Phone Number ID-র পাশে।'],
-                    'whatsapp_token' => ['label' => 'Access Token', 'secret' => true, 'help' => 'স্থায়ী ব্যবহারের জন্য System User token বানান। API Setup পেজের token অল্প সময়েই শেষ হয়ে যায়। Permission: whatsapp_business_messaging, whatsapp_business_management।'],
+                    'whatsapp_business_account_id' => ['label' => 'Messaging account ID', 'secret' => false, 'rules' => ['regex:/^\d+$/'], 'help' => 'একই API Setup পেজে। আগে এর নাম ছিল WhatsApp Business Account ID।'],
+                    'whatsapp_token' => ['label' => 'Access Token', 'secret' => true, 'help' => 'স্থায়ী ব্যবহারের জন্য System User token বানান। API Setup পেজের token কয়েক ঘণ্টাতেই শেষ হয়ে যায়। Permission: whatsapp_business_messaging, whatsapp_business_management।'],
                 ],
             ],
         ];
