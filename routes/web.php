@@ -3,10 +3,15 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\InboxController;
+use App\Http\Controllers\LegalController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\TeamController;
 use Illuminate\Support\Facades\Route;
+
+// Public: Meta requires both links before an app can be published.
+Route::get('/privacy', [LegalController::class, 'privacy'])->name('privacy');
+Route::get('/data-deletion', [LegalController::class, 'deletion'])->name('data-deletion');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'create'])->name('login');
@@ -24,10 +29,13 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/media/{message}', [MediaController::class, 'show'])->name('media');
 
     Route::middleware('can:admin')->group(function () {
+        Route::delete('/chat/{conversation}', [InboxController::class, 'destroy'])->name('chat.destroy');
         Route::get('/settings', [SettingsController::class, 'edit'])->name('settings');
         Route::get('/guide', [SettingsController::class, 'guide'])->name('guide');
         Route::put('/settings/{section}', [SettingsController::class, 'update'])->name('settings.update');
         Route::post('/settings/{channel}/connect', [SettingsController::class, 'connect'])->name('settings.connect');
+
+        Route::post('/settings/whatsapp/register', [SettingsController::class, 'registerNumber'])->name('settings.register');
 
         Route::post('/demo', [DemoController::class, 'store'])->name('demo.store');
         Route::delete('/demo', [DemoController::class, 'destroy'])->name('demo.destroy');

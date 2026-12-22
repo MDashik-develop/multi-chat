@@ -48,6 +48,18 @@
                             <button class="btn-quiet">কানেক্ট ও যাচাই করুন</button>
                             <p class="mt-1 text-sm text-soft">Token ঠিক আছে কি না দেখে, তারপর নতুন মেসেজ এখানে পাঠাতে Meta-কে জানায়। আগে webhook বসিয়ে নিন।</p>
                         </form>
+                        @if ($key === 'whatsapp')
+                            <form method="post" action="{{ route('settings.register') }}" class="mt-4 border-t border-line pt-4" autocomplete="off"
+                                  data-confirm="উপরে সেভ করা Phone Number ID-টা register হবে। PIN-টা কোথাও লিখে রেখেছেন তো?">
+                                @csrf
+                                <h3 class="font-semibold">আসল নম্বর register করুন</h3>
+                                <p class="mt-1 text-sm text-soft">নতুন নম্বরে একবারই লাগে। Meta-তে নম্বর যাচাই করার পর এখানে ৬ সংখ্যার PIN দিন। আগে PIN দেওয়া থাকলে সেটাই, না থাকলে নতুন একটা ঠিক করুন। PIN এখানে সেভ থাকে না, তাই নিজে লিখে রাখুন।</p>
+                                <div class="mt-2 flex gap-2">
+                                    <input class="field max-w-40" type="password" name="pin" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="off" aria-label="৬ সংখ্যার PIN" required>
+                                    <button class="btn-quiet">Register করুন</button>
+                                </div>
+                            </form>
+                        @endif
                     @endif
                 </section>
             @endforeach

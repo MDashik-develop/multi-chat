@@ -6,7 +6,6 @@ use App\Enums\Channel;
 use App\Models\Conversation;
 use App\Services\Inbox;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -31,11 +30,10 @@ class DemoController extends Controller
         return redirect()->route('chat', $conversation);
     }
 
-    public function destroy()
+    public function destroy(Inbox $inbox)
     {
         foreach (Conversation::where('is_demo', true)->get() as $conversation) {
-            Storage::deleteDirectory('media/'.$conversation->id);
-            $conversation->delete();
+            $inbox->delete($conversation);
         }
 
         return redirect()->route('settings')->with('ok', 'সব demo চ্যাট মুছে ফেলা হয়েছে।');

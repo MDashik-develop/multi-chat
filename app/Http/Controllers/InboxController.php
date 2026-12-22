@@ -95,6 +95,13 @@ class InboxController extends Controller
         return back()->with('ok', 'সেভ হয়েছে।');
     }
 
+    public function destroy(Conversation $conversation)
+    {
+        $this->inbox->delete($conversation);
+
+        return redirect()->route('inbox');
+    }
+
     private function data(Request $request, ?Conversation $conversation = null): array
     {
         $filters = [

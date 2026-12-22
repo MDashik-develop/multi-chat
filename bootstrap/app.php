@@ -22,6 +22,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: ['127.0.0.1', '::1']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Never keep credentials in the session when a form is sent back with errors.
+        $exceptions->dontFlash(['pin', 'meta_app_secret', 'messenger_page_token', 'instagram_token', 'whatsapp_token']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

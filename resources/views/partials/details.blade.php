@@ -21,3 +21,9 @@
     </label>
     <button class="btn-quiet mt-2">নোট সেভ করুন</button>
 </form>
+@can('admin')
+    <form method="post" action="{{ route('chat.destroy', $conversation) }}" class="mt-8 border-t border-line pt-4" data-confirm="এই কাস্টমারের সব মেসেজ, ছবি ও নোট স্থায়ীভাবে মুছে যাবে। আর ফেরত আনা যাবে না। মুছবেন?">
+        @csrf @method('delete')
+        <button class="text-sm text-red-700 underline">চ্যাট ও সব তথ্য মুছুন</button>
+    </form>
+@endcan

@@ -36,4 +36,8 @@
     .guide-text ul { @apply list-disc space-y-1 pl-5; }
     .guide-text a { @apply text-brand underline; }
     .guide-text code { @apply rounded bg-ground px-1.5 py-0.5 text-sm break-all; }
+    .legal h2 { @apply pt-2 text-xl font-semibold; }
+    .legal ul { @apply list-disc space-y-1 pl-6; }
+    .legal ol { @apply list-decimal space-y-1 pl-6; }
+    .legal a { @apply text-brand underline; }
 }

@@ -81,6 +81,24 @@ class WhatsAppDriver extends MetaDriver
         return trim(($data['verified_name'] ?? '').' '.($data['display_phone_number'] ?? '')) ?: 'WhatsApp';
     }
 
+    /** Only a CONNECTED number can send and receive. */
+    public function numberStatus(): string
+    {
+        return $this->call(fn ($http) => $http->get('/'.$this->phoneNumberId(), ['fields' => 'status']))['status'] ?? 'UNKNOWN';
+    }
+
+    /**
+     * Turns a verified number on for the API; Meta's dashboard cannot do this step.
+     * The PIN is the number's existing two-step PIN, or becomes it if there was none.
+     */
+    public function register(string $pin): void
+    {
+        $this->call(fn ($http) => $http->post('/'.$this->phoneNumberId().'/register', [
+            'messaging_product' => 'whatsapp',
+            'pin' => $pin,
+        ]));
+    }
+
     public function subscribe(): void
     {
         $account = $this->setting('whatsapp_business_account_id', 'Messaging account ID');

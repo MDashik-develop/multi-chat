@@ -225,6 +225,57 @@ class InboxTest extends TestCase
         $this->get('/settings')->assertOk()->assertSee(route('guide'));
     }
 
+    public function test_whatsapp_number_is_registered_then_connected(): void
+    {
+        $this->post('/settings/whatsapp/register', ['pin' => '123456'])->assertForbidden();
+        $this->actingAs(User::factory()->admin()->create());
+        Setting::put('whatsapp_business_account_id', '222');
+        Http::fake([
+            '*/111/register' => Http::sequence()->push(['error' => ['code' => 133005, 'message' => 'PIN mismatch']], 400)->push(['success' => true]),
+            '*/222/subscribed_apps' => Http::response(['success' => true]),
+            '*/111?fields=status' => Http::sequence()->push(['status' => 'PENDING'])->push(['status' => 'CONNECTED']),
+            '*/111?*' => Http::response(['verified_name' => 'Shop', 'display_phone_number' => '+880 1']),
+        ]);
+
+        $this->post('/settings/whatsapp/connect')->assertSessionHasErrors('whatsapp');
+        $this->assertNull(Setting::get('connected_whatsapp'));
+
+        $this->post('/settings/whatsapp/register', ['pin' => '12'])->assertSessionHasErrors('pin')->assertSessionMissing('_old_input.pin');
+        $this->post('/settings/whatsapp/register', ['pin' => '000000'])->assertSessionHasErrors('whatsapp');
+        $this->post('/settings/whatsapp/register', ['pin' => '123456'])->assertSessionHasNoErrors();
+        $this->assertSame('Shop +880 1', Setting::get('connected_whatsapp'));
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/111/register') && $r['pin'] === '123456' && $r['messaging_product'] === 'whatsapp');
+    }
+
+    public function test_legal_pages_are_public(): void
+    {
+        auth()->logout();
+        $this->get('/privacy')->assertOk()->assertSee('Privacy Policy');
+        Setting::put('business_name', 'Test Shop');
+        Setting::put('contact_email', 'privacy@example.com');
+        $this->get('/privacy')->assertOk()->assertSee('Test Shop')->assertSee('privacy@example.com');
+        $this->get('/data-deletion')->assertOk()->assertSee('privacy@example.com');
+    }
+
+    public function test_only_admins_delete_a_chat_and_its_files_go_too(): void
+    {
+        $chat = $this->chat();
+        $other = $this->chat(['external_id' => 'other']);
+        foreach ([$chat, $other] as $c) {
+            Storage::put("media/{$c->id}/a.jpg", 'x');
+            $c->messages()->create(['direction' => 'in', 'type' => 'image', 'media_path' => "media/{$c->id}/a.jpg", 'sent_at' => now()]);
+        }
+
+        $this->delete(route('chat.destroy', $chat))->assertForbidden();
+        $this->actingAs(User::factory()->admin()->create());
+        $this->delete(route('chat.destroy', $chat))->assertRedirect('/');
+
+        $this->assertTrue($other->is(Conversation::sole()));
+        $this->assertSame(1, Message::count());
+        Storage::assertMissing("media/{$chat->id}/a.jpg");
+        Storage::assertExists("media/{$other->id}/a.jpg");
+    }
+
     public function test_connect_checks_and_subscribes(): void
     {
         $this->actingAs(User::factory()->admin()->create());

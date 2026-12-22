@@ -193,6 +193,14 @@ class Inbox
         }
     }
 
+    /** Permanently removes a customer's chat and files, as promised on the data deletion page. */
+    public function delete(Conversation $conversation): void
+    {
+        $directory = 'media/'.$conversation->id;
+        $conversation->delete(); // messages go with it
+        Storage::deleteDirectory($directory);
+    }
+
     public function markRead(Conversation $conversation): void
     {
         if ($conversation->unread_count > 0) {

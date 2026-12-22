@@ -7,7 +7,7 @@
                 <h1 class="text-3xl font-semibold">চ্যানেল কানেক্ট করার গাইড</h1>
                 <p class="mt-2 text-soft">আগে Meta অ্যাপ বানান, তারপর একটা একটা করে চ্যানেল জুড়ুন। Messenger দিয়ে শুরু করা সবচেয়ে সহজ।</p>
                 <nav aria-label="সূচি" class="mt-4 flex flex-wrap gap-2">
-                    @foreach (['app' => 'Meta অ্যাপ', 'messenger' => 'Messenger', 'instagram' => 'Instagram', 'whatsapp' => 'WhatsApp', 'live' => 'সবার জন্য চালু', 'server' => 'সার্ভার', 'help' => 'সমস্যা ও সমাধান'] as $id => $label)
+                    @foreach (['app' => 'Meta অ্যাপ', 'messenger' => 'Messenger', 'instagram' => 'Instagram', 'whatsapp' => 'WhatsApp', 'live' => 'অ্যাপ publish', 'server' => 'সার্ভার', 'help' => 'সমস্যা ও সমাধান'] as $id => $label)
                         <a class="btn-quiet text-sm" href="#{{ $id }}">{{ $label }}</a>
                     @endforeach
                 </nav>
@@ -19,7 +19,7 @@
                     <ul>
                         <li>একটা Facebook অ্যাকাউন্ট, আর একটা Facebook Page যেটার admin আপনি</li>
                         <li>Instagram জুড়তে চাইলে Instagram Professional (Business বা Creator) অ্যাকাউন্ট</li>
-                        <li>WhatsApp শেখার জন্য Meta-র দেওয়া টেস্ট নম্বরই যথেষ্ট</li>
+                        <li>WhatsApp-এর জন্য আলাদা একটা ফোন নম্বর, যেটায় WhatsApp খোলা নেই</li>
                         <li>এই সাইটের <code>https://</code> ঠিকানা</li>
                     </ul>
                 </div>
@@ -169,12 +169,12 @@
                             <li>Instagram-এর <b>Requests</b> আর <b>Hidden requests</b> দেখুন। অচেনা কারও প্রথম মেসেজ সেখানে গেলে <b>Accept</b> করে তাকে আরেকটা মেসেজ দিতে বলুন।</li>
                             <li><a href="{{ route('inbox') }}">ইনবক্সে</a> মেসেজ এলে সেখান থেকে রিপ্লাই দিন।</li>
                         </ul>
-                        <p>Test আসে কিন্তু আসল DM আসে না? অ্যাপ publish করা লাগতে পারে, <a href="#live">সবার জন্য চালু</a> অংশ দেখুন।</p>
+                        <p>Test আসে কিন্তু আসল DM আসে না? অ্যাপ publish করা লাগতে পারে, <a href="#live">অ্যাপ publish</a> অংশ দেখুন।</p>
                     </x-step>
                 </ol>
             </section>
 
-            <section id="whatsapp" class="{{ $card }}">
+            <section id="whatsapp" class="group {{ $card }}">
                 <h2 class="mb-3 text-2xl font-semibold text-whatsapp">WhatsApp</h2>
                 <p class="{{ $untested }}">Meta-র ডিসেম্বর ২০২৬-এর ডকুমেন্টেশন দেখে লেখা, আসল অ্যাকাউন্টে এখনো পরীক্ষা করা হয়নি। বোতামের নাম একটু আলাদা হতে পারে।</p>
 
@@ -188,85 +188,111 @@
                     <p class="mt-2"><a href="https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing" target="_blank" rel="noopener">Meta-র বর্তমান দাম দেখুন</a></p>
                 </div>
 
-                <h3 class="mb-4 text-lg font-semibold">টেস্ট নম্বর দিয়ে শুরু</h3>
+                <fieldset class="mb-6">
+                    <legend class="mb-2 font-semibold">কোন নম্বর ব্যবহার করবেন?</legend>
+                    <div class="grid gap-2 sm:grid-cols-2">
+                        @foreach (['wa-new' => ['নতুন নম্বর', 'যেটায় WhatsApp খোলা নেই। এটাই নিরাপদ'], 'wa-used' => ['চালু WhatsApp নম্বর', 'ফোনের WhatsApp অ্যাকাউন্ট মুছতে হবে']] as $id => [$label, $hint])
+                            <label class="flex cursor-pointer items-start gap-3 rounded-md border border-line p-3 has-checked:border-brand has-checked:bg-brand/10">
+                                <input class="mt-1.5 accent-brand" type="radio" name="wa-start" id="{{ $id }}" @checked($id === 'wa-new')>
+                                <span><b class="block">{{ $label }}</b><span class="text-sm text-soft">{{ $hint }}</span></span>
+                            </label>
+                        @endforeach
+                    </div>
+                </fieldset>
+
                 <ol class="steps">
-                    <x-step title="API Setup খুলুন">
-                        <p>Meta-তে <b>Use cases &gt; Connect with customers through WhatsApp &gt; Customize</b>। <b>Quickstart</b> পেজ এলে <b>Start using the API</b> চাপুন, <b>API Setup</b> খুলবে।</p>
-                        <p>নিজের চালু WhatsApp নম্বর এখানে যোগ করবেন না। Meta একটা টেস্ট নম্বর দেবে, সেটাই নিন।</p>
+                    <x-step title="আগে অ্যাপ publish করুন">
+                        <p>Publish করা না থাকলে Meta কোনো আসল মেসেজ পাঠায় না, নিজেরটাও না। <a href="#live">অ্যাপ publish</a> অংশের ধাপগুলো আগে শেষ করুন।</p>
                     </x-step>
-                    <x-step title="Messaging account বেছে নিন">
-                        <p>তালিকা থেকে একটা বেছে নিন, না থাকলে <b>Create a WhatsApp Business account</b> চাপুন।</p>
+                    <x-step class="hidden group-has-[#wa-new:checked]:list-item" title="নম্বর ঠিক করুন">
+                        <p>এমন একটা নম্বর নিন যেটায় WhatsApp বা WhatsApp Business খোলা নেই, আর SMS বা কল আসে। এই নম্বরে পরে WhatsApp অ্যাপ খুলবেন না।</p>
                     </x-step>
-                    <x-step title="তিনটা মান কপি করুন">
+                    <x-step class="hidden group-has-[#wa-used:checked]:list-item" title="ফোন থেকে WhatsApp অ্যাকাউন্ট মুছুন">
+                        <p class="rounded-md bg-red-50 px-4 py-3 text-red-800">এতে ওই নম্বরের চ্যাট আর গ্রুপ হারাবে, আর নম্বরটা সাধারণ WhatsApp অ্যাপে চলবে না। ব্যক্তিগত নম্বর হলে এটা করবেন না।</p>
                         <ul>
-                            <li><b>Phone number ID</b>: টেস্ট নম্বরের নিচে থাকে। এটা ফোন নম্বর নয়</li>
-                            <li><b>Messaging account ID</b>: আগে এর নাম ছিল WhatsApp Business Account ID</li>
-                            <li><b>Access token</b>: <b>Generate access token</b> চেপে নিন। এটা কয়েক ঘণ্টাতেই শেষ হয়, শুধু পরীক্ষার জন্য</li>
+                            <li>দরকারি চ্যাট আগে Export করে রাখুন, গ্রুপে অন্য কাউকে admin করুন।</li>
+                            <li>WhatsApp-এ two-step verification চালু থাকলে PIN মনে রাখুন বা আগে বন্ধ করুন।</li>
+                            <li>WhatsApp-এর <b>Settings &gt; Account &gt; Delete my account</b> থেকে মুছুন। শুধু অ্যাপ uninstall করলে হবে না।</li>
+                            <li>কমপক্ষে ৫ মিনিট পর পরের ধাপে যান।</li>
                         </ul>
                     </x-step>
-                    <x-step title="সেভ করে কানেক্ট করুন">
-                        <p><a href="{{ route('settings') }}#whatsapp">সেটিংসের WhatsApp অংশে</a> তিনটা মান সেভ করে <b>কানেক্ট ও যাচাই করুন</b> চাপুন।</p>
+                    <x-step title="Meta-তে নম্বর যোগ করুন">
+                        <p><b>Use cases &gt; Connect with customers through WhatsApp &gt; Customize &gt; Step 2. Production setup &gt; Register your WhatsApp phone number &gt; Add phone number</b>।</p>
+                        <p>ব্যবসার নাম (display name) আর নম্বর দিয়ে SMS বা কলে আসা কোডটা বসান। নামটা আপনার আসল ব্যবসা বা নিজের নামের সাথে মিলিয়ে দিন, কাস্টমার এটাই দেখবে।</p>
+                    </x-step>
+                    <x-step title="স্থায়ী token বানান">
+                        <p>একই পেজের <b>Send message &gt; Step 1: Generate token</b> থেকে নিন, সেখানে লেখা আছে এটা permanent। <b>Step 1. Try it out</b>-এর token নেবেন না, সেটা কয়েক ঘণ্টাতেই শেষ হয়।</p>
+                        <details>
+                            <summary class="text-brand underline">ওখানে না পেলে System user দিয়ে বানান</summary>
+                            <ul class="mt-2">
+                                <li><a href="https://business.facebook.com/settings/" target="_blank" rel="noopener">Business Settings</a>-এ <b>Users &gt; System users &gt; Add</b>, role <b>Admin</b>।</li>
+                                <li><b>Assign assets</b> থেকে Full control দিন: App-এ <b>Manage app</b>, WhatsApp account-এ <b>Manage WhatsApp Business accounts</b>।</li>
+                                <li><b>Generate token</b>-এ অ্যাপ ও মেয়াদ বেছে এই permission দিন: <code>business_management</code>, <code>whatsapp_business_management</code>, <code>whatsapp_business_messaging</code>।</li>
+                            </ul>
+                        </details>
+                    </x-step>
+                    <x-step title="তিনটা মান সেভ করুন">
+                        <p><a href="{{ route('settings') }}#whatsapp">সেটিংসের WhatsApp অংশে</a> দিন:</p>
+                        <ul>
+                            <li><b>Phone Number ID</b>: আসল নম্বরেরটা, +1 555 টেস্ট নম্বরেরটা নয়</li>
+                            <li><b>Messaging account ID</b>: যে অ্যাকাউন্টে আসল নম্বরটা আছে। টেস্ট অ্যাকাউন্টের ID আলাদা হতে পারে</li>
+                            <li><b>Access Token</b>: আগের ধাপের স্থায়ী token</li>
+                        </ul>
                     </x-step>
                     <x-step title="Webhook বসান">
-                        <p>একই Customize মেনুর <b>Configuration</b> পেজে এই দুইটা মান দিয়ে <b>Verify and save</b> চাপুন:</p>
+                        <p><b>Step 2. Production setup &gt; Configure Webhooks</b>-এ এই দুইটা মান দিয়ে <b>Verify and save</b> চাপুন। Client certificate সুইচ বন্ধ থাকুক।</p>
                         @include('partials.webhook')
-                        <p>তারপর field-এর তালিকায় শুধু <code>messages</code> চালু করুন। মেসেজ আর “পৌঁছেছে/দেখেছে” খবর, দুটোই এটা দিয়ে আসে।</p>
+                        <p>field-এর তালিকায় <code>messages</code> চালু আছে কি না দেখুন। সব মেসেজ, ছবি, ভয়েস আর “পৌঁছেছে/দেখেছে” খবর এটা দিয়েই আসে।</p>
                     </x-step>
-                    <x-step title="নিজের ফোনে প্রথম মেসেজ পাঠান">
-                        <p><b>API Setup</b>-এ ফিরে <b>From</b>-এ টেস্ট নম্বর আর <b>To</b>-তে নিজের WhatsApp নম্বর দিন। নম্বর যাচাই করতে বললে কোডটা বসান, তারপর <b>Send message</b> চাপুন।</p>
+                    <x-step title="নম্বর register করুন">
+                        <p>শুধু Meta-তে যোগ করলেই নম্বর চালু হয় না। <a href="{{ route('settings') }}#whatsapp">সেটিংসে</a> <b>আসল নম্বর register করুন</b> অংশে ৬ সংখ্যার PIN দিয়ে <b>Register করুন</b> চাপুন।</p>
+                        <p>PIN-টা লিখে রাখুন, পরে নম্বর সরাতে লাগবে। ৭২ ঘণ্টায় ১০ বারের বেশি চেষ্টা করলে Meta নম্বর আটকে দেয়।</p>
+                        <p>“কানেক্টেড” দেখালে নম্বর চালু।</p>
+                    </x-step>
+                    <x-step title="Payment method যোগ করুন">
+                        <p>একই পেজের <b>Add payment</b> থেকে কার্ড যোগ করুন। মাসের ফ্রি ১০০০ রিপ্লাই পার হলে এটা ছাড়া মেসেজ যাবে না।</p>
                     </x-step>
                     <x-step title="পরীক্ষা করুন">
-                        <p>ফোনে আসা ওই মেসেজের চ্যাটে কিছু লিখে পাঠান। কয়েক সেকেন্ডে <a href="{{ route('inbox') }}">ইনবক্সে</a> আসবে, সেখান থেকে রিপ্লাই দিন।</p>
-                        <p>Meta-র field তালিকার <b>Test</b> বোতাম দিয়ে WhatsApp পরীক্ষা করবেন না। ওটা অন্য একটা নম্বরের নমুনা পাঠায়, তাই ইনবক্সে দেখায় না।</p>
+                        <p>অন্য একটা ফোনের WhatsApp থেকে এই নম্বরে মেসেজ দিন। <a href="{{ route('inbox') }}">ইনবক্সে</a> এলে লেখা, ছবি আর ভয়েস দিয়ে রিপ্লাই করে দেখুন পৌঁছায় কি না।</p>
+                        <p>Meta-র field তালিকার <b>Test</b> বোতাম দিয়ে দেখবেন না। ওটা অন্য নম্বরের নমুনা পাঠায়, তাই ইনবক্সে আসে না।</p>
                     </x-step>
                 </ol>
-
-                <h3 class="mt-8 mb-4 text-lg font-semibold">সব চললে স্থায়ী token বানান</h3>
-                <ol class="steps">
-                    <x-step title="System user বানান">
-                        <p><a href="https://business.facebook.com/settings/" target="_blank" rel="noopener">Business Settings</a>-এ <b>Users &gt; System users &gt; Add</b>। একটা নাম দিয়ে role <b>Admin</b> নিন।</p>
-                    </x-step>
-                    <x-step title="অনুমতি দিন">
-                        <p>System user-টা বেছে <b>Assign assets</b> চাপুন, তারপর Full control অংশে:</p>
-                        <ul>
-                            <li>আপনার <b>App</b>: <b>Manage app</b></li>
-                            <li>আপনার <b>WhatsApp account</b>: <b>Manage WhatsApp Business accounts</b></li>
-                        </ul>
-                    </x-step>
-                    <x-step title="Token বানিয়ে বদলে দিন">
-                        <p><b>Generate token</b> চেপে অ্যাপ আর মেয়াদ বেছে নিন। এই তিনটা permission দিন: <code>business_management</code>, <code>whatsapp_business_management</code>, <code>whatsapp_business_messaging</code>।</p>
-                        <p>নতুন token <a href="{{ route('settings') }}#whatsapp">সেটিংসে</a> সেভ করে আবার <b>কানেক্ট ও যাচাই করুন</b> চাপুন।</p>
-                    </x-step>
-                </ol>
-
-                <div class="guide-text mt-8 space-y-2">
-                    <h3 class="text-lg font-semibold">পরে আসল নম্বর যোগ করতে চাইলে</h3>
-                    <ul>
-                        <li>নম্বরটা আপনার হতে হবে, আর তাতে SMS বা কল আসতে হবে।</li>
-                        <li>যে নম্বরে এখন WhatsApp বা WhatsApp Business অ্যাপ চলছে, সেটা আগে অ্যাপ থেকে মুছতে হয়। তাই <b>নতুন একটা নম্বর নেওয়াই নিরাপদ</b>।</li>
-                        <li>যাচাইয়ের পর নম্বরটা ৬ সংখ্যার PIN দিয়ে API-তে register করতে হয়।</li>
-                    </ul>
-                </div>
             </section>
 
             <section id="live" class="{{ $card }}">
-                <h2 class="mb-3 text-2xl font-semibold">সবার জন্য চালু করা</h2>
-                <div class="guide-text space-y-3">
-                    <p>শেখার সময় এটা লাগে না। তখন অ্যাপে যাদের role আছে (<b>App roles</b>), শুধু তাদের সাথে পরীক্ষা করুন। অচেনা কাস্টমারের মেসেজ পেতে লাগবে:</p>
-                    <ul>
-                        <li>Privacy policy URL আর Data deletion URL</li>
-                        <li>App Review-এ <code>pages_messaging</code>-এর Advanced Access</li>
-                        <li>Business verification। সবসময় সত্যি তথ্য দিন, বানানো কাগজ দিলে অ্যাকাউন্ট আটকে যেতে পারে</li>
-                        <li>সবশেষে <b>Publish</b></li>
-                    </ul>
+                <h2 class="mb-3 text-2xl font-semibold">অ্যাপ publish করা</h2>
+                <p class="mb-5 text-soft">WhatsApp-এর জন্য এটা লাগবেই। Messenger আর Instagram-এ অচেনা কাস্টমারের মেসেজ পেতেও লাগে।</p>
+                <ol class="steps">
+                    <x-step title="নাম ও ইমেইল দিন">
+                        <p><a href="{{ route('settings') }}#app">সেটিংসের Meta অ্যাপ অংশে</a> ব্যবসা বা মালিকের নাম আর যোগাযোগের ইমেইল সেভ করুন। নিচের পেজ দুটোতে এগুলো দেখাবে।</p>
+                        @unless ($hasContact)<p class="font-semibold text-red-700">এখনো দেওয়া হয়নি।</p>@endunless
+                    </x-step>
+                    <x-step title="দুইটা লিংক Meta-তে বসান">
+                        <p><b>App settings &gt; Basic</b>-এ এগুলো দিয়ে <b>Save changes</b> চাপুন। Data deletion-এ দুইটা অপশন থাকলে instructions URL-টা নিন।</p>
+                        @include('partials.webhook', ['webhook' => $legal])
+                        <p>App icon বা Category চাইলে সেগুলোও দিন।</p>
+                    </x-step>
+                    <x-step title="Publish চাপুন">
+                        <p>বাঁ পাশের <b>Publish</b> পেজে গিয়ে নিচের <b>Publish</b> বোতাম চাপুন।</p>
+                        <p>বোতাম চালু না হলে ওই পেজে কী বাকি আছে দেখুন। Business verification চাইলে নিজের সত্যি তথ্য দিন, ব্যক্তি হিসেবেও করা যায়। বানানো কাগজ দিলে অ্যাকাউন্ট আটকে যেতে পারে।</p>
+                    </x-step>
+                </ol>
+                <div class="guide-text mt-6 space-y-3">
+                    <p><b>অচেনা কাস্টমারের Messenger মেসেজ:</b> publish-এর পাশাপাশি App Review-এ <code>pages_messaging</code>-এর Advanced Access লাগে।</p>
                     <p><b>২৪ ঘণ্টার নিয়ম:</b> কাস্টমারের শেষ মেসেজের ২৪ ঘণ্টা পর Meta সাধারণ রিপ্লাই নেয় না। কাস্টমার আবার মেসেজ দিলে সময়টা নতুন করে শুরু হয়।</p>
+                    <p><b>কেউ তথ্য মুছতে বললে:</b> তার চ্যাট খুলে কাস্টমারের তথ্যের নিচে <b>চ্যাট ও সব তথ্য মুছুন</b> চাপুন।</p>
                 </div>
             </section>
 
             <section id="server" class="{{ $card }}">
                 <h2 class="mb-3 text-2xl font-semibold">সার্ভার</h2>
                 <div class="guide-text space-y-3">
-                    <p>সার্ভারের <code>.env</code> ফাইলে <code>APP_ENV=production</code> ও <code>APP_DEBUG=false</code> রাখুন।</p>
+                    <p>আসল কাস্টমার আসার আগে এগুলো মিলিয়ে নিন:</p>
+                    <ul>
+                        <li>সার্ভারের <code>.env</code>-এ <code>APP_ENV=production</code> ও <code>APP_DEBUG=false</code>, তারপর <code>php artisan config:clear</code>@if (config('app.debug'))<b class="text-red-700"> (এখন debug চালু আছে, বন্ধ করুন)</b>@endif</li>
+                        <li>সব admin-এর শক্ত পাসওয়ার্ড</li>
+                        <li>ডাটাবেস, <code>storage/app/private</code> আর <code>.env</code>-এর নিয়মিত ব্যাকআপ। <code>APP_KEY</code> হারালে সেভ করা token আর পড়া যাবে না</li>
+                    </ul>
                     <p>cPanel-এর <b>Cron Jobs</b>-এ প্রতি মিনিটের জন্য এটা যোগ করুন। ব্যর্থ ডাউনলোড এটা আবার চেষ্টা করে:</p>
                     @php($cron = 'cd '.base_path().' && php artisan schedule:run >/dev/null 2>&1')
                     <div class="flex flex-wrap items-center gap-2">
@@ -282,12 +308,13 @@
                     @foreach ([
                         'Verify and save চাপলে error আসে' => 'Callback URL আর Verify token হুবহু কপি করেছেন কি না দেখুন। ঠিকানাটা https হতে হবে।',
                         'কানেক্টেড, কিন্তু মেসেজ আসে না' => 'Meta-তে messages field Subscribed আছে কি না দেখুন। তারপর App Secret আবার বসান, অন্য অ্যাপের Secret থাকলে সব মেসেজ বাতিল হয়।',
-                        'নিজের মেসেজ আসে, অন্যদেরটা আসে না' => 'অ্যাপ এখনো সবার জন্য চালু হয়নি। App roles-এ তাদের যোগ করুন, অথবা “সবার জন্য চালু করা” অংশ দেখুন।',
+                        'নিজের মেসেজ আসে, অন্যদেরটা আসে না' => 'অ্যাপ এখনো সবার জন্য চালু হয়নি। App roles-এ তাদের যোগ করুন, অথবা “অ্যাপ publish করা” অংশ দেখুন।',
                         'Token-এর মেয়াদ শেষ দেখায়' => 'Meta থেকে নতুন token বানিয়ে সেটিংসে সেভ করুন, তারপর আবার কানেক্ট চাপুন।',
                         'Tester যোগ করতে গেলে “could not be resolved to a valid user ID or name” আসে' => 'Administrator সিলেক্ট করা আছে। সবার নিচের Instagram Tester বেছে, ID-র বদলে username দিন।',
                         'Instagram-এর মেসেজ Hidden requests-এ চলে যায়' => 'Instagram নিজেই অচেনা বা সন্দেহজনক মেসেজ সেখানে পাঠায়। Accept করুন, আর Instagram-এর Settings-এ Hidden Words থেকে রিকোয়েস্ট ফিল্টার বন্ধ করে দেখুন।',
-                        'WhatsApp কানেক্টেড, কিন্তু মেসেজ আসে না' => 'Phone Number ID ঠিক আছে কি না দেখুন। অন্য নম্বরের ID থাকলে মেসেজ বাদ পড়ে। তারপর Configuration পেজে messages চালু আছে কি না দেখুন।',
-                        'WhatsApp কয়েক ঘণ্টা পর কাজ করা বন্ধ করে' => 'API Setup-এর অস্থায়ী token-এর মেয়াদ শেষ। WhatsApp অংশের শেষের দিকে স্থায়ী token বানানোর ধাপ আছে।',
+                        'WhatsApp কানেক্টেড, কিন্তু মেসেজ আসে না' => 'Phone Number ID ঠিক আছে কি না দেখুন। অন্য নম্বরের ID থাকলে মেসেজ বাদ পড়ে। তারপর অ্যাপ publish করা আছে কি না আর Step 2-এ messages চালু আছে কি না দেখুন।',
+                        'WhatsApp-এ “নম্বরটা এখনো চালু নয়” দেখায়' => 'সেটিংসের WhatsApp অংশে PIN দিয়ে নম্বরটা register করুন।',
+                        'WhatsApp কয়েক ঘণ্টা পর কাজ করা বন্ধ করে' => 'Step 1-এর অস্থায়ী token-এর মেয়াদ শেষ। WhatsApp অংশের “স্থায়ী token বানান” ধাপটা করুন।',
                         'Instagram-এ (#200) disabled access দেখায়' => 'Instagram অ্যাপে মেসেজের সেটিংস থেকে Allow access to messages চালু করুন।',
                         'ভয়েস বা ছবিতে “ফাইল ডাউনলোড হচ্ছে” আটকে থাকে' => 'সার্ভার অংশের cron লাইনটা যোগ করা আছে কি না দেখুন।',
                         'ভয়েস রেকর্ড হয় না' => 'সাইটটা https দিয়ে খুলুন আর ব্রাউজারে মাইক্রোফোনের অনুমতি দিন।',

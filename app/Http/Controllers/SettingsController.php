@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Channels\ChannelException;
 use App\Channels\Channels;
+use App\Channels\WhatsAppDriver;
 use App\Enums\Channel;
 use App\Models\Conversation;
 use App\Models\Setting;
@@ -33,7 +34,16 @@ class SettingsController extends Controller
 
     public function guide()
     {
-        return view('guide', ['webhook' => $this->webhook()]);
+        $base = rtrim((string) Setting::get('public_url'), '/');
+
+        return view('guide', [
+            'webhook' => $this->webhook(),
+            'legal' => [
+                'Privacy policy URL' => $base ? $base.route('privacy', absolute: false) : null,
+                'Data deletion URL' => $base ? $base.route('data-deletion', absolute: false) : null,
+            ],
+            'hasContact' => Setting::get('business_name') && Setting::get('contact_email'),
+        ]);
     }
 
     /** The two values Meta's dashboard asks for. The token is made on first use. */
@@ -61,6 +71,7 @@ class SettingsController extends Controller
         }
         $data = $request->validate($rules, [
             'public_url.*' => 'Public URL অবশ্যই https:// দিয়ে শুরু হতে হবে।',
+            'contact_email.*' => 'ইমেইলটা ঠিকভাবে লিখুন।',
             'graph_version.*' => 'Version এভাবে লিখুন: v27.0',
             '*.regex' => 'এখানে শুধু সংখ্যা হবে।',
         ]);
@@ -81,6 +92,19 @@ class SettingsController extends Controller
         return redirect()->to(route('settings').'#'.$section)->with('ok', 'সেভ হয়েছে।');
     }
 
+    public function registerNumber(Request $request, Channels $channels, WhatsAppDriver $whatsapp)
+    {
+        $data = $request->validate(['pin' => 'required|digits:6'], ['pin.*' => 'PIN ঠিক ৬ সংখ্যার হতে হবে।']);
+
+        try {
+            $whatsapp->register($data['pin']);
+        } catch (ChannelException $e) {
+            return redirect()->to(route('settings').'#whatsapp')->withErrors(['whatsapp' => $e->getMessage()]);
+        }
+
+        return $this->connect(Channel::WhatsApp, $channels);
+    }
+
     public function connect(Channel $channel, Channels $channels)
     {
         $back = redirect()->to(route('settings').'#'.$channel->value);
@@ -89,6 +113,10 @@ class SettingsController extends Controller
         try {
             $name = $driver->test();
             $driver->subscribe();
+
+            if ($driver instanceof WhatsAppDriver && ($status = $driver->numberStatus()) !== 'CONNECTED') {
+                throw new ChannelException("Token ঠিক আছে, কিন্তু নম্বরটা এখনো চালু নয় (status: {$status})। নিচে PIN দিয়ে register করুন।");
+            }
         } catch (ChannelException $e) {
             Setting::put('connected_'.$channel->value, null);
 
