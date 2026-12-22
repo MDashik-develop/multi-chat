@@ -213,6 +213,18 @@ class InboxTest extends TestCase
         $this->put('/settings/app', ['public_url' => 'http://x.com'])->assertSessionHasErrors('public_url');
     }
 
+    public function test_guide_is_for_admins_and_shows_the_webhook_values(): void
+    {
+        $this->get('/guide')->assertForbidden();
+        $this->actingAs(User::factory()->admin()->create());
+        $page = $this->get('/guide')->assertOk()->assertSee('https://chat.example.com/webhooks/meta');
+        $page->assertSee(Setting::get('webhook_verify_token'));
+        foreach (['app', 'messenger', 'instagram', 'whatsapp'] as $section) {
+            $page->assertSee('id="'.$section.'"', false);
+        }
+        $this->get('/settings')->assertOk()->assertSee(route('guide'));
+    }
+
     public function test_connect_checks_and_subscribes(): void
     {
         $this->actingAs(User::factory()->admin()->create());

@@ -15,10 +15,7 @@ class SettingsController extends Controller
 {
     public function edit()
     {
-        if (! Setting::get('webhook_verify_token')) {
-            Setting::put('webhook_verify_token', Str::random(40));
-        }
-
+        $webhook = $this->webhook();
         $sections = SettingFields::sections();
         $saved = Setting::all()->pluck('value', 'key');
         $fields = collect($sections)->flatMap(fn ($section) => $section['fields']);
@@ -28,11 +25,30 @@ class SettingsController extends Controller
             // Secrets never go back to the browser, only whether they exist.
             'isSet' => $fields->map(fn ($field, $key) => $saved->has($key)),
             'values' => $fields->reject(fn ($field) => $field['secret'])->map(fn ($field, $key) => $saved->get($key)),
-            'verifyToken' => $saved->get('webhook_verify_token'),
-            'webhookUrl' => $saved->get('public_url') ? rtrim($saved->get('public_url'), '/').'/webhooks/meta' : null,
+            'webhook' => $webhook,
             'connected' => collect(Channel::cases())->mapWithKeys(fn ($c) => [$c->value => $saved->get('connected_'.$c->value)]),
             'demoCount' => Conversation::where('is_demo', true)->count(),
         ]);
+    }
+
+    public function guide()
+    {
+        return view('guide', ['webhook' => $this->webhook()]);
+    }
+
+    /** The two values Meta's dashboard asks for. The token is made on first use. */
+    private function webhook(): array
+    {
+        if (! Setting::get('webhook_verify_token')) {
+            Setting::put('webhook_verify_token', Str::random(40));
+        }
+
+        $base = Setting::get('public_url');
+
+        return [
+            'Callback URL' => $base ? rtrim($base, '/').'/webhooks/meta' : null,
+            'Verify token' => Setting::get('webhook_verify_token'),
+        ];
     }
 
     public function update(Request $request, string $section)

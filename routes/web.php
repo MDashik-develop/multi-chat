@@ -25,6 +25,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::middleware('can:admin')->group(function () {
         Route::get('/settings', [SettingsController::class, 'edit'])->name('settings');
+        Route::get('/guide', [SettingsController::class, 'guide'])->name('guide');
         Route::put('/settings/{section}', [SettingsController::class, 'update'])->name('settings.update');
         Route::post('/settings/{channel}/connect', [SettingsController::class, 'connect'])->name('settings.connect');
 

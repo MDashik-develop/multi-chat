@@ -15,6 +15,7 @@
         @can('admin')
             <a href="{{ route('team') }}" class="tab" @if(request()->routeIs('team')) aria-current="page" @endif>টিম</a>
             <a href="{{ route('settings') }}" class="tab" @if(request()->routeIs('settings')) aria-current="page" @endif>সেটিংস</a>
+            <a href="{{ route('guide') }}" class="tab" @if(request()->routeIs('guide')) aria-current="page" @endif>গাইড</a>
         @endcan
         <form method="post" action="{{ route('logout') }}" class="ml-auto flex items-center gap-2">
             @csrf

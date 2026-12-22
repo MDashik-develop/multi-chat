@@ -25,4 +25,15 @@
     .btn-quiet { @apply rounded-md border border-line bg-white px-3 py-2 font-semibold text-ink hover:bg-ground; }
     .tab { @apply rounded-md px-2.5 py-1 text-sm text-soft hover:bg-ground; }
     .tab[aria-current] { @apply bg-ink text-white; }
+
+    .steps { counter-reset: step; }
+    .step { counter-increment: step; }
+    .step::before {
+        content: counter(step, bengali);
+        @apply absolute top-0 left-0 grid size-8 place-content-center rounded-full bg-brand font-semibold text-white;
+    }
+    .step:not(:last-child)::after { content: ''; @apply absolute top-9 bottom-1 left-4 w-px bg-line; }
+    .guide-text ul { @apply list-disc space-y-1 pl-5; }
+    .guide-text a { @apply text-brand underline; }
+    .guide-text code { @apply rounded bg-ground px-1.5 py-0.5 text-sm break-all; }
 }

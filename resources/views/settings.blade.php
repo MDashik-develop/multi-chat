@@ -2,6 +2,7 @@
     <main class="min-h-0 flex-1 overflow-y-auto">
         <div class="mx-auto max-w-3xl space-y-6 p-4 pb-16 sm:p-6">
             <h1 class="text-2xl font-semibold">সেটিংস</h1>
+            <p class="rounded-lg bg-brand/10 px-4 py-3">প্রথমবার কানেক্ট করছেন? <a class="font-semibold text-brand underline" href="{{ route('guide') }}">ধাপে ধাপে গাইড দেখুন</a></p>
             <x-flash />
 
             @foreach ($sections as $key => $section)
@@ -13,7 +14,7 @@
                         @endif
                         <a class="ml-auto text-sm text-brand underline" href="{{ $section['doc'] }}" target="_blank" rel="noopener">{{ $section['docLabel'] }}</a>
                     </div>
-                    <p class="mb-4 text-soft">{{ $section['intro'] }}</p>
+                    <p class="mb-4 text-soft">{{ $section['intro'] }} <a class="text-brand underline" href="{{ route('guide') }}#{{ $key }}">কীভাবে করবেন</a></p>
 
                     <form method="post" action="{{ route('settings.update', $key) }}" class="space-y-4" autocomplete="off">
                         @csrf @method('put')
@@ -39,17 +40,7 @@
                         <div class="mt-6 space-y-3 border-t border-line pt-4">
                             <h3 class="font-semibold">Webhook</h3>
                             <p class="text-sm text-soft">App Dashboard-এ Messenger, Instagram ও WhatsApp, তিন জায়গাতেই এই একই দুইটা মান বসান। সাথে <code>messages</code> field চালু করুন।</p>
-                            @foreach (['Callback URL' => $webhookUrl, 'Verify token' => $verifyToken] as $label => $value)
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span class="w-28 text-sm">{{ $label }}</span>
-                                    @if ($value)
-                                        <code class="min-w-0 flex-1 rounded bg-ground px-2 py-1 text-sm break-all">{{ $value }}</code>
-                                        <button type="button" class="btn-quiet text-sm" data-copy="{{ $value }}">কপি</button>
-                                    @else
-                                        <span class="text-sm text-soft">আগে Public URL সেভ করুন।</span>
-                                    @endif
-                                </div>
-                            @endforeach
+                            @include('partials.webhook')
                         </div>
                     @else
                         <form method="post" action="{{ route('settings.connect', $key) }}" class="mt-4 border-t border-line pt-4">
