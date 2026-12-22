@@ -33,11 +33,11 @@ class SettingFields
             'instagram' => [
                 'title' => 'Instagram',
                 'intro' => 'Instagram Professional অ্যাকাউন্টের DM।',
-                'doc' => self::DOCS.'instagram-platform/instagram-api-with-instagram-login/messaging-api',
+                'doc' => 'https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started',
                 'docLabel' => 'Instagram ডকুমেন্টেশন',
                 'fields' => [
-                    'instagram_token' => ['label' => 'Instagram Access Token', 'secret' => true, 'help' => 'Long-lived token দিন। Permission: instagram_business_basic, instagram_business_manage_messages। মেয়াদ ৬০ দিন; scheduler চালু থাকলে নিজে থেকেই বাড়বে।'],
-                    'instagram_app_secret' => ['label' => 'Instagram App Secret', 'secret' => true, 'help' => 'Instagram > API setup with Instagram login পেজে পাবেন। এটা উপরের App Secret থেকে আলাদা।'],
+                    'instagram_token' => ['label' => 'Instagram Access Token', 'secret' => true, 'help' => 'Meta-র “API setup with Unified login” পেজের Generate access tokens থেকে নিন। Permission: instagram_basic, instagram_manage_messages।'],
+                    'instagram_account_id' => ['label' => 'Instagram Account ID', 'secret' => false, 'rules' => ['regex:/^\d+$/'], 'help' => 'খালি রাখুন, কানেক্ট করলে নিজে থেকেই বসে যাবে। একটা token-এ কয়েকটা অ্যাকাউন্ট থাকলেই শুধু লাগবে।'],
                 ],
             ],
             'whatsapp' => [

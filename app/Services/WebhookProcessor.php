@@ -28,7 +28,11 @@ class WebhookProcessor
 
     private function messaging(Channel $channel, array $entry): void
     {
-        foreach ($entry['messaging'] ?? [] as $event) {
+        // Meta's docs leave open which shape Unified Login uses for messages, and the
+        // dashboard's Test button uses "changes", so both are understood.
+        $changes = collect($entry['changes'] ?? [])->pluck('value')->filter(fn ($value) => isset($value['sender']))->all();
+
+        foreach ([...($entry['messaging'] ?? []), ...$changes] as $event) {
             $isEcho = (bool) data_get($event, 'message.is_echo', false);
             $customer = data_get($event, $isEcho ? 'recipient.id' : 'sender.id');
 
@@ -201,6 +205,13 @@ class WebhookProcessor
 
     private function milliseconds(int|string|null $timestamp): Carbon
     {
-        return $timestamp ? Carbon::createFromTimestampMs((int) $timestamp) : now();
+        if (! $timestamp) {
+            return now();
+        }
+
+        // Test events carry seconds. No real message is from before 1973.
+        return (int) $timestamp < 100_000_000_000
+            ? Carbon::createFromTimestamp((int) $timestamp)
+            : Carbon::createFromTimestampMs((int) $timestamp);
     }
 }

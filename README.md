@@ -19,7 +19,7 @@ Messenger, Instagram ও WhatsApp-এর চ্যাট এক ইনবক্�
 - `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, আর root ছাড়া আলাদা MySQL user।
 - `npm run build`
 - Queue worker আলাদা করে লাগে না: PHP-FPM বা LiteSpeed-এ webhook-এর পরপরই ছবি, ভয়েস ও নাম নামানো হয়।
-- Cron: `* * * * * php artisan schedule:run`। এটা আটকে যাওয়া ডাউনলোড আবার চেষ্টা করে, আর Instagram token-এর মেয়াদ বাড়ায়।
+- Cron: `* * * * * php artisan schedule:run`। এটা আটকে যাওয়া ডাউনলোড আবার চেষ্টা করে।
 - `APP_KEY` ব্যাকআপ রাখুন। এটা হারালে সেটিংসে সেভ করা token আর পড়া যাবে না।
 
 ## কোড কোথায়

@@ -94,25 +94,37 @@
                 <h2 class="mb-3 text-2xl font-semibold text-instagram">Instagram</h2>
                 <p class="{{ $untested }}">এই ধাপগুলো Meta-র ডকুমেন্টেশন দেখে লেখা, আসল অ্যাকাউন্টে এখনো পরীক্ষা করা হয়নি। বোতামের নাম একটু আলাদা হতে পারে।</p>
                 <ol class="steps">
-                    <x-step title="Professional অ্যাকাউন্ট করুন">
-                        <p>Instagram অ্যাপের সেটিংস থেকে অ্যাকাউন্টটা Business বা Creator-এ বদলে নিন।</p>
+                    <x-step title="Instagram অ্যাকাউন্ট ঠিক করুন">
+                        <p>Instagram অ্যাপের সেটিংস থেকে অ্যাকাউন্টটা Business বা Creator-এ বদলে নিন। Facebook Page লাগবে না, আর Meta-তে যে Facebook দিয়ে ঢুকেছেন তার সাথে আগে থেকে জোড়া না থাকলেও চলবে।</p>
                     </x-step>
-                    <x-step title="Instagram-এর সেটিংস খুলুন">
-                        <p>Meta-তে <b>Use cases &gt; Manage messaging &amp; content on Instagram &gt; Customize</b>, তারপর <b>API setup with Instagram login</b>।</p>
+                    <x-step title="Business portfolio-তে যোগ করুন">
+                        <p><a href="https://business.facebook.com/settings" target="_blank" rel="noopener">Meta Business Settings</a>-এ অ্যাপের সেই একই portfolio বেছে নিন। <b>Accounts &gt; Instagram accounts &gt; Add</b> চেপে Instagram-এ লগইন করুন।</p>
+                        <p>অ্যাকাউন্টটা personal হলে বা অন্য portfolio-তে থাকলে পরে তালিকায় দেখাবে না।</p>
                     </x-step>
-                    <x-step title="Instagram App Secret ও token নিন">
-                        <p>ওই পেজ থেকে <b>Instagram app secret</b> কপি করুন। এটা মূল App Secret থেকে আলাদা।</p>
-                        <p>তারপর অ্যাকাউন্ট যোগ করে token বানান। Permission লাগবে <code>instagram_business_basic</code> ও <code>instagram_business_manage_messages</code>।</p>
+                    <x-step title="Unified login পেজ খুলুন">
+                        <p>Meta-তে <b>Use cases &gt; Manage messaging &amp; content on Instagram &gt; Customize &gt; API setup with Unified login</b>।</p>
+                        <p>পুরোনো ভিডিও বা লেখায় “API setup with Instagram login” দেখাতে পারে। নতুন অ্যাপে তার জায়গায় এটাই আসে। “Facebook login”-টা নেবেন না।</p>
+                    </x-step>
+                    <x-step title="Configuration বানান">
+                        <p>চাইলে <b>Create new configuration</b> চাপুন। <code>instagram_basic</code> আর <code>instagram_manage_messages</code> যেন থাকে, তারপর <b>Use this configuration</b>।</p>
+                        <p>Redirect URL চাইলে এই সাইটের ঠিকানা দিন: <code>{{ url('/') }}</code></p>
+                    </x-step>
+                    <x-step title="Tester হিসেবে যোগ করে token নিন">
+                        <p><b>Generate access tokens</b> অংশে <b>Add account</b> চেপে আপনার Instagram অ্যাকাউন্টকে <b>Instagram Tester</b> হিসেবে invite করুন।</p>
+                        <p>ব্রাউজারে সেই Instagram অ্যাকাউন্টে ঢুকে <b>Settings &gt; Website permissions &gt; Apps and websites &gt; Tester Invites</b> থেকে Accept করুন।</p>
+                        <p>Meta-র পেজ রিফ্রেশ করে <b>Generate token</b> চাপুন, portfolio ও Instagram অ্যাকাউন্ট বেছে নিন। Token একবারই দেখায়, তখনই কপি করুন।</p>
                     </x-step>
                     <x-step title="Webhook বসান">
+                        <p>একই পেজের <b>Configure webhooks</b> অংশে:</p>
                         @include('partials.webhook')
                         <p>Field চালু করুন: <code>messages</code>, <code>messaging_postbacks</code>, <code>messaging_seen</code>।</p>
                     </x-step>
                     <x-step title="সেভ করে কানেক্ট করুন">
-                        <p><a href="{{ route('settings') }}#instagram">সেটিংসের Instagram অংশে</a> দুইটা মান সেভ করে <b>কানেক্ট ও যাচাই করুন</b> চাপুন।</p>
+                        <p><a href="{{ route('settings') }}#instagram">সেটিংসের Instagram অংশে</a> token সেভ করে <b>কানেক্ট ও যাচাই করুন</b> চাপুন। Account ID নিজে থেকেই বসে যাবে।</p>
                     </x-step>
                     <x-step title="পরীক্ষা করুন">
-                        <p>অন্য একটা Instagram অ্যাকাউন্ট থেকে DM দিন। Meta-র নিয়মে Instagram-এর webhook পেতে অ্যাপ publish করা থাকতে হয়, তাই মেসেজ না এলে আগে <a href="#live">সবার জন্য চালু</a> অংশ দেখুন।</p>
+                        <p>Instagram অ্যাপে মেসেজের সেটিংস থেকে <b>Allow access to messages</b> চালু করুন। তারপর অন্য একটা Instagram অ্যাকাউন্ট থেকে DM দিন, সম্ভব হলে সেটাকেও Tester করে নিন।</p>
+                        <p>Meta-র নিয়মে webhook পেতে অ্যাপ publish করা থাকতে হতে পারে। মেসেজ না এলে <a href="#live">সবার জন্য চালু</a> অংশ দেখুন।</p>
                     </x-step>
                 </ol>
             </section>
@@ -167,7 +179,7 @@
                 <h2 class="mb-3 text-2xl font-semibold">সার্ভার</h2>
                 <div class="guide-text space-y-3">
                     <p>সার্ভারের <code>.env</code> ফাইলে <code>APP_ENV=production</code> ও <code>APP_DEBUG=false</code> রাখুন।</p>
-                    <p>cPanel-এর <b>Cron Jobs</b>-এ প্রতি মিনিটের জন্য এটা যোগ করুন। ব্যর্থ ডাউনলোড আবার চেষ্টা করে, আর Instagram token-এর মেয়াদ বাড়ায়:</p>
+                    <p>cPanel-এর <b>Cron Jobs</b>-এ প্রতি মিনিটের জন্য এটা যোগ করুন। ব্যর্থ ডাউনলোড এটা আবার চেষ্টা করে:</p>
                     @php($cron = 'cd '.base_path().' && php artisan schedule:run >/dev/null 2>&1')
                     <div class="flex flex-wrap items-center gap-2">
                         <code class="min-w-0 flex-1">{{ $cron }}</code>
@@ -184,6 +196,7 @@
                         'কানেক্টেড, কিন্তু মেসেজ আসে না' => 'Meta-তে messages field Subscribed আছে কি না দেখুন। তারপর App Secret আবার বসান, অন্য অ্যাপের Secret থাকলে সব মেসেজ বাতিল হয়।',
                         'নিজের মেসেজ আসে, অন্যদেরটা আসে না' => 'অ্যাপ এখনো সবার জন্য চালু হয়নি। App roles-এ তাদের যোগ করুন, অথবা “সবার জন্য চালু করা” অংশ দেখুন।',
                         'Token-এর মেয়াদ শেষ দেখায়' => 'Meta থেকে নতুন token বানিয়ে সেটিংসে সেভ করুন, তারপর আবার কানেক্ট চাপুন।',
+                        'Instagram-এ (#200) disabled access দেখায়' => 'Instagram অ্যাপে মেসেজের সেটিংস থেকে Allow access to messages চালু করুন।',
                         'ভয়েস বা ছবিতে “ফাইল ডাউনলোড হচ্ছে” আটকে থাকে' => 'সার্ভার অংশের cron লাইনটা যোগ করা আছে কি না দেখুন।',
                         'ভয়েস রেকর্ড হয় না' => 'সাইটটা https দিয়ে খুলুন আর ব্রাউজারে মাইক্রোফোনের অনুমতি দিন।',
                         'নামের জায়গায় “Messenger কাস্টমার” দেখায়' => 'নাম পড়তে Meta-র আলাদা অনুমোদন (Business Asset User Profile Access) লাগে। চ্যাট তাতে আটকায় না।',

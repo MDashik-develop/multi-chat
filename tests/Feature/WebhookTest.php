@@ -23,7 +23,6 @@ class WebhookTest extends TestCase
         parent::setUp();
         Queue::fake();
         Setting::put('meta_app_secret', 'meta-secret');
-        Setting::put('instagram_app_secret', 'ig-secret');
         Setting::put('whatsapp_phone_number_id', '111');
         Setting::put('webhook_verify_token', 'verify-me');
     }
@@ -75,7 +74,6 @@ class WebhookTest extends TestCase
 
         $this->postJson('/webhooks/meta', $payload)->assertForbidden();
         $this->deliver($payload, 'wrong')->assertForbidden();
-        $this->deliver($payload, 'ig-secret')->assertForbidden();
         Setting::put('meta_app_secret', null);
         $this->deliver($payload, '')->assertForbidden();
         $this->assertDatabaseEmpty('messages');
@@ -101,11 +99,16 @@ class WebhookTest extends TestCase
         $this->assertDatabaseCount('messages', 2);
     }
 
-    public function test_instagram_accepts_either_app_secret(): void
+    public function test_instagram_messages_are_read_in_both_shapes(): void
     {
-        $this->deliver($this->messaging('instagram', $this->incoming(['mid' => 'i1', 'text' => 'a'])), 'ig-secret')->assertOk();
-        $this->deliver($this->messaging('instagram', $this->incoming(['mid' => 'i2', 'text' => 'b'])))->assertOk();
-        $this->assertSame(2, Conversation::sole()->messages()->count());
+        $this->deliver($this->messaging('instagram', $this->incoming(['mid' => 'i1', 'text' => 'a'])))->assertOk();
+        $this->deliver(['object' => 'instagram', 'entry' => [['id' => '77', 'changes' => [
+            ['field' => 'messages', 'value' => ['sender' => ['id' => 'CUST'], 'recipient' => ['id' => '77'], 'timestamp' => '1798000100', 'message' => ['mid' => 'i2', 'text' => 'b']]],
+            ['field' => 'comments', 'value' => ['id' => '1', 'text' => 'not a chat']],
+        ]]]])->assertOk();
+
+        $this->assertSame(['a', 'b'], Conversation::sole()->messages()->orderBy('id')->pluck('body')->all());
+        $this->assertSame(1798000100, Message::firstWhere('external_id', 'i2')->sent_at->timestamp);
     }
 
     public function test_attachments_with_text_are_all_kept(): void

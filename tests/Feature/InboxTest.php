@@ -25,7 +25,7 @@ class InboxTest extends TestCase
         Storage::fake();
         $this->agent = User::factory()->create();
         $this->actingAs($this->agent);
-        foreach (['messenger_page_token' => 'pt', 'instagram_token' => 'it', 'whatsapp_token' => 'wt', 'whatsapp_phone_number_id' => '111', 'public_url' => 'https://chat.example.com'] as $key => $value) {
+        foreach (['messenger_page_token' => 'pt', 'instagram_token' => 'it', 'instagram_account_id' => '77', 'whatsapp_token' => 'wt', 'whatsapp_phone_number_id' => '111', 'public_url' => 'https://chat.example.com'] as $key => $value) {
             Setting::put($key, $value);
         }
     }
@@ -51,7 +51,7 @@ class InboxTest extends TestCase
     {
         Http::fake(['*' => Http::response(['message_id' => 'ig.1'])]);
         $this->postJson(route('chat.send', $this->chat(['channel' => 'instagram'])), ['body' => 'hi'])->assertOk();
-        Http::assertSent(fn ($r) => $r->url() === 'https://graph.instagram.com/v27.0/me/messages' && $r->hasHeader('Authorization', 'Bearer it'));
+        Http::assertSent(fn ($r) => $r->url() === 'https://graph.facebook.com/v27.0/77/messages' && $r->hasHeader('Authorization', 'Bearer it'));
     }
 
     public function test_whatsapp_uses_phone_or_falls_back_to_user_id(): void
@@ -94,7 +94,7 @@ class InboxTest extends TestCase
             '*/111/media' => Http::response(['id' => 'M1']),
             '*/111/messages' => Http::response(['messages' => [['id' => 'w1']]]),
             'graph.facebook.com/v27.0/me/messages' => Http::response(['message_id' => 'm1']),
-            'graph.instagram.com/*' => Http::response(['message_id' => 'i1']),
+            '*/77/messages' => Http::response(['message_id' => 'i1']),
         ]);
         $messenger = $this->chat();
         $instagram = $this->chat(['channel' => 'instagram']);
@@ -106,7 +106,7 @@ class InboxTest extends TestCase
         $this->postJson(route('chat.send', $instagram), ['audio' => $this->voice('mp3')])->assertUnprocessable();
 
         $this->assertSame(['sent', 'sent', 'sent'], Message::pluck('status')->all());
-        Http::assertSent(fn ($r) => str_contains($r->url(), 'instagram') && $r['message']['attachment']['type'] === 'audio');
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/77/messages') && $r['message']['attachment']['type'] === 'audio');
         Http::assertSent(fn ($r) => str_ends_with($r->url(), '/111/messages') && $r['audio'] === ['id' => 'M1']);
 
         $url = Http::recorded(fn ($r) => str_ends_with($r->url(), '/me/messages') && str_contains($r->url(), 'facebook'))->first()[0]['message']['attachment']['payload']['url'];
@@ -228,9 +228,21 @@ class InboxTest extends TestCase
     public function test_connect_checks_and_subscribes(): void
     {
         $this->actingAs(User::factory()->admin()->create());
-        Http::fake(['*/me?*' => Http::response(['user_id' => '77', 'username' => 'shop']), '*/77/subscribed_apps' => Http::response(['success' => true])]);
+        Setting::put('instagram_account_id', null);
+        $shop = ['id' => '77', 'username' => 'shop'];
+        Http::fake([
+            '*/me/assigned_instagram_accounts*' => Http::sequence()->push(['data' => [$shop]])
+                ->push(['data' => [$shop, ['id' => '88', 'username' => 'other']]])->push(['data' => []]),
+            '*/77/subscribed_apps' => Http::response(['success' => true]),
+        ]);
         $this->post('/settings/instagram/connect')->assertSessionHasNoErrors();
-        $this->assertSame('@shop', Setting::get('connected_instagram'));
+        $this->assertSame(['@shop', '77'], [Setting::get('connected_instagram'), Setting::get('instagram_account_id')]);
+
+        Setting::put('instagram_account_id', null);
+        $this->post('/settings/instagram/connect')->assertSessionHasErrors('instagram');
+        $this->assertStringContainsString('@other = 88', session('errors')->first('instagram'));
+        $this->post('/settings/instagram/connect')->assertSessionHasErrors('instagram');
+
         Setting::put('whatsapp_token', null);
         $this->post('/settings/whatsapp/connect')->assertSessionHasErrors('whatsapp');
     }
@@ -249,13 +261,6 @@ class InboxTest extends TestCase
 
         $this->post('/settings/messenger/connect')->assertSessionHasErrors('messenger');
         $this->assertNull(Setting::get('connected_messenger'));
-    }
-
-    public function test_instagram_token_refresh(): void
-    {
-        Http::fake(['graph.instagram.com/refresh_access_token*' => Http::response(['access_token' => 'new'])]);
-        $this->artisan('multichat:refresh-instagram')->assertSuccessful();
-        $this->assertSame('new', Setting::get('instagram_token'));
     }
 
     public function test_demo_and_team(): void

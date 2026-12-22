@@ -35,20 +35,11 @@ class WebhookController extends Controller
 
     private function signatureIsValid(Request $request): bool
     {
-        $signature = (string) $request->header('X-Hub-Signature-256');
-        $secrets = [Setting::get('meta_app_secret')];
+        $secret = Setting::get('meta_app_secret');
 
-        // Meta's docs do not say which of the two secrets signs Instagram Login events.
-        if ($request->json('object') === 'instagram') {
-            $secrets[] = Setting::get('instagram_app_secret');
-        }
-
-        foreach (array_filter($secrets) as $secret) {
-            if (hash_equals('sha256='.hash_hmac('sha256', $request->getContent(), $secret), $signature)) {
-                return true;
-            }
-        }
-
-        return false;
+        return $secret && hash_equals(
+            'sha256='.hash_hmac('sha256', $request->getContent(), $secret),
+            (string) $request->header('X-Hub-Signature-256'),
+        );
     }
 }
