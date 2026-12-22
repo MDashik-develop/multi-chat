@@ -44,7 +44,17 @@ class MessengerDriver extends MetaDriver
 
     public function test(): string
     {
-        return $this->call(fn ($http) => $http->get('/me', ['fields' => 'id,name']))['name'] ?? 'Facebook Page';
+        try {
+            return $this->call(fn ($http) => $http->get('/me', ['fields' => 'id,name']))['name'] ?? 'Facebook Page';
+        } catch (ChannelException $e) {
+            // Reading the name needs pages_read_engagement, which messaging does not.
+            // subscribe() runs next and fails if the token really is unusable.
+            if (in_array($e->getCode(), [10, 100, 200], true)) {
+                return 'Facebook Page';
+            }
+
+            throw $e;
+        }
     }
 
     public function subscribe(): void

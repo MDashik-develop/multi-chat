@@ -44,7 +44,7 @@ abstract class MetaDriver implements ChannelDriver
         }
 
         if ($response->failed()) {
-            throw new ChannelException($this->explain($response));
+            throw new ChannelException($this->explain($response), (int) $response->json('error.code'));
         }
 
         return $response->json() ?? [];

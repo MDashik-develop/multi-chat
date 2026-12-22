@@ -185,6 +185,22 @@ class InboxTest extends TestCase
         $this->post('/settings/whatsapp/connect')->assertSessionHasErrors('whatsapp');
     }
 
+    public function test_messenger_connects_without_permission_to_read_the_page_name(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        Http::fake([
+            '*/me?*' => Http::response(['error' => ['code' => 100, 'message' => 'requires pages_read_engagement']], 400),
+            '*/me/subscribed_apps' => Http::sequence()
+                ->push(['success' => true])
+                ->push(['error' => ['code' => 200, 'message' => 'no permission']], 403),
+        ]);
+        $this->post('/settings/messenger/connect')->assertSessionHasNoErrors();
+        $this->assertSame('Facebook Page', Setting::get('connected_messenger'));
+
+        $this->post('/settings/messenger/connect')->assertSessionHasErrors('messenger');
+        $this->assertNull(Setting::get('connected_messenger'));
+    }
+
     public function test_instagram_token_refresh(): void
     {
         Http::fake(['graph.instagram.com/refresh_access_token*' => Http::response(['access_token' => 'new'])]);
