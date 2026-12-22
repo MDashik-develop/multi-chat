@@ -1,0 +1,62 @@
+{
+  "node_modules/@fontsource/hind-siliguri/files/hind-siliguri-bengali-400-normal.woff": {
+    "file": "assets/hind-siliguri-bengali-400-normal-qtENw2Fc.woff",
+    "src": "node_modules/@fontsource/hind-siliguri/files/hind-siliguri-bengali-400-normal.woff"
+  },
+  "node_modules/@fontsource/hind-siliguri/files/hind-siliguri-bengali-400-normal.woff2": {
+    "file": "assets/hind-siliguri-bengali-400-normal-rHQ7AW0H.woff2",
+    "src": "node_modules/@fontsource/hind-siliguri/files/hind-siliguri-bengali-400-normal.woff2"
+  },
+  "node_modules/@fontsource/hind-siliguri/files/hind-siliguri-bengali-600-normal.woff": {
+    "file": "assets/hind-siliguri-bengali-600-normal-D_VSXRuy.woff",
+    "src": "node_modules/@fontsource/hind-siliguri/files/hind-siliguri-bengali-600-normal.woff"
+  },
+  "node_modules/@fontsource/hind-siliguri/files/hind-siliguri-bengali-600-normal.woff2": {
+    "file": "assets/hind-siliguri-bengali-600-normal-DLZF4s8q.woff2",
+    "src": "node_modules/@fontsource/hind-siliguri/files/hind-siliguri-bengali-600-normal.woff2"
+  },
+  "node_modules/@fontsource/hind-siliguri/files/hind-siliguri-latin-400-normal.woff": {
+    "file": "assets/hind-siliguri-latin-400-normal-B2m00w2e.woff",
+    "src": "node_modules/@fontsource/hind-siliguri/files/hind-siliguri-latin-400-normal.woff"
+  },
+  "node_modules/@fontsource/hind-siliguri/files/hind-siliguri-latin-400-normal.woff2": {
+    "file": "assets/hind-siliguri-latin-400-normal-esES0U7a.woff2",
+    "src": "node_modules/@fontsource/hind-siliguri/files/hind-siliguri-latin-400-normal.woff2"
+  },
+  "node_modules/@fontsource/hind-siliguri/files/hind-siliguri-latin-600-normal.woff": {
+    "file": "assets/hind-siliguri-latin-600-normal-Cgt-s7Wl.woff",
+    "src": "node_modules/@fontsource/hind-siliguri/files/hind-siliguri-latin-600-normal.woff"
+  },
+  "node_modules/@fontsource/hind-siliguri/files/hind-siliguri-latin-600-normal.woff2": {
+    "file": "assets/hind-siliguri-latin-600-normal-DHrLfb92.woff2",
+    "src": "node_modules/@fontsource/hind-siliguri/files/hind-siliguri-latin-600-normal.woff2"
+  },
+  "resources/css/app.css": {
+    "file": "assets/app-DoVMtXkG.css",
+    "name": "app",
+    "names": [
+      "app.css"
+    ],
+    "src": "resources/css/app.css",
+    "isEntry": true
+  },
+  "resources/js/app.js": {
+    "file": "assets/app-Dl3NDcWa.js",
+    "name": "app",
+    "src": "resources/js/app.js",
+    "isEntry": true,
+    "css": [
+      "assets/app-CY_MeqSy.css"
+    ],
+    "assets": [
+      "assets/hind-siliguri-bengali-400-normal-rHQ7AW0H.woff2",
+      "assets/hind-siliguri-bengali-400-normal-qtENw2Fc.woff",
+      "assets/hind-siliguri-bengali-600-normal-DLZF4s8q.woff2",
+      "assets/hind-siliguri-bengali-600-normal-D_VSXRuy.woff",
+      "assets/hind-siliguri-latin-400-normal-esES0U7a.woff2",
+      "assets/hind-siliguri-latin-400-normal-B2m00w2e.woff",
+      "assets/hind-siliguri-latin-600-normal-DHrLfb92.woff2",
+      "assets/hind-siliguri-latin-600-normal-Cgt-s7Wl.woff"
+    ]
+  }
+}
