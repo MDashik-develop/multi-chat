@@ -77,6 +77,44 @@ class InboxTest extends TestCase
         $this->get(strtok($path, '?'))->assertForbidden();
     }
 
+    private function voice(string $format): UploadedFile
+    {
+        $bytes = $format === 'wav'
+            ? 'RIFF'.pack('V', 36 + 320).'WAVEfmt '.pack('VvvVVvv', 16, 1, 1, 16000, 32000, 2, 16).'data'.pack('V', 320).str_repeat("\0", 320)
+            : str_repeat("\xFF\xFB\x90\x64".str_repeat("\0", 413), 4);
+        $path = tempnam(sys_get_temp_dir(), 'voice');
+        file_put_contents($path, $bytes);
+
+        return new UploadedFile($path, 'voice.'.$format, null, null, true);
+    }
+
+    public function test_voice_goes_out_in_each_channels_format(): void
+    {
+        Http::fake([
+            '*/111/media' => Http::response(['id' => 'M1']),
+            '*/111/messages' => Http::response(['messages' => [['id' => 'w1']]]),
+            'graph.facebook.com/v27.0/me/messages' => Http::response(['message_id' => 'm1']),
+            'graph.instagram.com/*' => Http::response(['message_id' => 'i1']),
+        ]);
+        $messenger = $this->chat();
+        $instagram = $this->chat(['channel' => 'instagram']);
+        $whatsapp = $this->chat(['channel' => 'whatsapp', 'phone' => '88017']);
+
+        $this->postJson(route('chat.send', $messenger), ['audio' => $this->voice('mp3')])->assertOk();
+        $this->postJson(route('chat.send', $instagram), ['audio' => $this->voice('wav')])->assertOk();
+        $this->postJson(route('chat.send', $whatsapp), ['audio' => $this->voice('mp3')])->assertOk();
+        $this->postJson(route('chat.send', $instagram), ['audio' => $this->voice('mp3')])->assertUnprocessable();
+
+        $this->assertSame(['sent', 'sent', 'sent'], Message::pluck('status')->all());
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'instagram') && $r['message']['attachment']['type'] === 'audio');
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/111/messages') && $r['audio'] === ['id' => 'M1']);
+
+        $url = Http::recorded(fn ($r) => str_ends_with($r->url(), '/me/messages') && str_contains($r->url(), 'facebook'))->first()[0]['message']['attachment']['payload']['url'];
+        auth()->logout();
+        $this->get(substr($url, strlen('https://chat.example.com')), ['Range' => 'bytes=0-3'])
+            ->assertStatus(206)->assertHeader('Content-Type', 'audio/mpeg');
+    }
+
     public function test_whatsapp_image_is_uploaded_then_sent(): void
     {
         Http::fake(['*/111/media' => Http::response(['id' => 'M1']), '*/111/messages' => Http::response(['messages' => [['id' => 'w1']]])]);

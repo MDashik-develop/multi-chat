@@ -1,4 +1,10 @@
 {
+  "node_modules/@breezystack/lamejs/dist/lamejs.js": {
+    "file": "assets/lamejs-B7iMpQNg.js",
+    "name": "lamejs",
+    "src": "node_modules/@breezystack/lamejs/dist/lamejs.js",
+    "isDynamicEntry": true
+  },
   "node_modules/@fontsource/hind-siliguri/files/hind-siliguri-bengali-400-normal.woff": {
     "file": "assets/hind-siliguri-bengali-400-normal-qtENw2Fc.woff",
     "src": "node_modules/@fontsource/hind-siliguri/files/hind-siliguri-bengali-400-normal.woff"
@@ -32,7 +38,7 @@
     "src": "node_modules/@fontsource/hind-siliguri/files/hind-siliguri-latin-600-normal.woff2"
   },
   "resources/css/app.css": {
-    "file": "assets/app-DoVMtXkG.css",
+    "file": "assets/app-E8-zlI89.css",
     "name": "app",
     "names": [
       "app.css"
@@ -41,10 +47,13 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-Dl3NDcWa.js",
+    "file": "assets/app-jbt0wC23.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
+    "dynamicImports": [
+      "node_modules/@breezystack/lamejs/dist/lamejs.js"
+    ],
     "css": [
       "assets/app-CY_MeqSy.css"
     ],

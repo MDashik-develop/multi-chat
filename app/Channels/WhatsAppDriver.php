@@ -44,11 +44,21 @@ class WhatsAppDriver extends MetaDriver
 
     public function sendImage(Conversation $conversation, Message $message): string
     {
+        return $this->sendMedia($conversation, 'image', $message);
+    }
+
+    public function sendAudio(Conversation $conversation, Message $message): string
+    {
+        return $this->sendMedia($conversation, 'audio', $message);
+    }
+
+    private function sendMedia(Conversation $conversation, string $type, Message $message): string
+    {
         $upload = $this->call(fn ($http) => $http
             ->attach('file', Storage::get($message->media_path), basename($message->media_path), ['Content-Type' => $message->media_mime])
             ->post('/'.$this->phoneNumberId().'/media', ['messaging_product' => 'whatsapp']));
 
-        return $this->send($conversation, 'image', ['id' => $this->messageId($upload, 'id')]);
+        return $this->send($conversation, $type, ['id' => $this->messageId($upload, 'id')]);
     }
 
     public function profile(Conversation $conversation): array

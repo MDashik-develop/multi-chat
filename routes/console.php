@@ -34,3 +34,6 @@ Artisan::command('multichat:refresh-instagram', function () {
 })->purpose('Extend the Instagram access token by 60 days');
 
 Schedule::command('multichat:refresh-instagram')->weekly();
+
+// Retries downloads that failed, and does all queue work where no worker is running.
+Schedule::command('queue:work --stop-when-empty --max-time=50')->everyMinute()->withoutOverlapping(5);

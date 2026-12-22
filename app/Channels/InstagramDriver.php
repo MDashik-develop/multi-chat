@@ -38,6 +38,14 @@ class InstagramDriver extends MetaDriver
         ]]]);
     }
 
+    public function sendAudio(Conversation $conversation, Message $message): string
+    {
+        return $this->send($conversation, ['attachment' => [
+            'type' => 'audio',
+            'payload' => ['url' => $this->publicMediaUrl($message)],
+        ]]);
+    }
+
     public function profile(Conversation $conversation): array
     {
         $data = $this->call(fn ($http) => $http->get('/'.$conversation->external_id, ['fields' => 'name,username']));

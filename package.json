@@ -17,6 +17,7 @@
         "@laravel/multiplex": "^0.4.1"
     },
     "dependencies": {
+        "@breezystack/lamejs": "^1.2.7",
         "@fontsource/hind-siliguri": "^5.3.1"
     }
 }

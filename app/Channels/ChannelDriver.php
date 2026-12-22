@@ -14,6 +14,9 @@ interface ChannelDriver
     /** Sends the image stored on the message and returns the channel's message id. */
     public function sendImage(Conversation $conversation, Message $message): string;
 
+    /** Sends the voice recording stored on the message and returns the channel's message id. */
+    public function sendAudio(Conversation $conversation, Message $message): string;
+
     /** @return array{name?: ?string, username?: ?string} */
     public function profile(Conversation $conversation): array;
 

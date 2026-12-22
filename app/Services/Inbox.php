@@ -15,6 +15,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /** Everything that changes a conversation. Knows nothing about HTTP or Blade. */
 class Inbox
@@ -103,6 +104,19 @@ class Inbox
 
         return $this->send($conversation, $user, $content,
             fn ($driver, $message) => $driver->sendImage($conversation, $message));
+    }
+
+    public function sendAudio(Conversation $conversation, User $user, UploadedFile $audio): Message
+    {
+        $format = $conversation->channel->audioFormat();
+        $content = [
+            'type' => 'audio',
+            'media_mime' => $format === 'wav' ? 'audio/wav' : 'audio/mpeg',
+            'media_path' => $audio->storeAs('media/'.$conversation->id, Str::uuid().'.'.$format),
+        ];
+
+        return $this->send($conversation, $user, $content,
+            fn ($driver, $message) => $driver->sendAudio($conversation, $message));
     }
 
     private function send(Conversation $conversation, User $user, array $content, callable $deliver): Message

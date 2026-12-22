@@ -29,8 +29,18 @@ class MessengerDriver extends MetaDriver
 
     public function sendImage(Conversation $conversation, Message $message): string
     {
+        return $this->sendAttachment($conversation, 'image', $message);
+    }
+
+    public function sendAudio(Conversation $conversation, Message $message): string
+    {
+        return $this->sendAttachment($conversation, 'audio', $message);
+    }
+
+    private function sendAttachment(Conversation $conversation, string $type, Message $message): string
+    {
         return $this->send($conversation, ['attachment' => [
-            'type' => 'image',
+            'type' => $type,
             'payload' => ['url' => $this->publicMediaUrl($message)],
         ]]);
     }

@@ -20,6 +20,11 @@ class DemoDriver implements ChannelDriver
         return 'demo.'.Str::uuid();
     }
 
+    public function sendAudio(Conversation $conversation, Message $message): string
+    {
+        return 'demo.'.Str::uuid();
+    }
+
     public function profile(Conversation $conversation): array
     {
         return [];

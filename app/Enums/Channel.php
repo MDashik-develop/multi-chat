@@ -17,6 +17,12 @@ enum Channel: string
         };
     }
 
+    /** The one voice format each channel documents. The browser records in this format. */
+    public function audioFormat(): string
+    {
+        return $this === self::Instagram ? 'wav' : 'mp3';
+    }
+
     /** Null when the text fits, otherwise the reason it does not. */
     public function textProblem(string $text): ?string
     {

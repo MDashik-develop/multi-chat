@@ -52,20 +52,25 @@ class InboxController extends Controller
     public function send(Request $request, Conversation $conversation)
     {
         $data = $request->validate([
-            'body' => ['nullable', 'required_without:image', 'string', function ($attribute, $value, $fail) use ($conversation) {
+            'body' => ['nullable', 'required_without_all:image,audio', 'string', function ($attribute, $value, $fail) use ($conversation) {
                 if ($problem = $conversation->channel->textProblem($value)) {
                     $fail($problem);
                 }
             }],
             'image' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:5120', 'dimensions:max_width=4096,max_height=4096'],
+            'audio' => ['nullable', 'file', 'mimetypes:'.($conversation->channel->audioFormat() === 'wav' ? 'audio/wav,audio/x-wav' : 'audio/mpeg'), 'max:16384'],
         ], [
-            'body.required_without' => 'কিছু লিখুন অথবা একটা ছবি দিন।',
+            'body.required_without_all' => 'কিছু লিখুন, অথবা ছবি বা ভয়েস দিন।',
+            'audio.*' => 'ভয়েসটা নেওয়া যায়নি। ছোট করে আবার রেকর্ড করুন।',
             'image.*' => 'ছবি JPG বা PNG হতে হবে, সর্বোচ্চ ৫ MB ও ৪০৯৬ পিক্সেল।',
         ]);
 
         try {
             if ($request->hasFile('image')) {
                 $this->inbox->sendImage($conversation, $request->user(), $request->file('image'));
+            }
+            if ($request->hasFile('audio')) {
+                $this->inbox->sendAudio($conversation, $request->user(), $request->file('audio'));
             }
             if (filled($data['body'] ?? null)) {
                 $this->inbox->sendText($conversation, $request->user(), $data['body']);

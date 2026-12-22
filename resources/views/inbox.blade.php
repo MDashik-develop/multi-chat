@@ -57,9 +57,16 @@
                         @csrf
                         <fieldset class="flex items-end gap-2 disabled:opacity-50" @disabled(! $conversation->canReply())>
                             <label class="btn-quiet shrink-0 cursor-pointer focus-within:outline-2">ছবি<input class="sr-only" type="file" name="image" accept="image/jpeg,image/png"></label>
+                            <button type="button" id="record" class="btn-quiet shrink-0" data-format="{{ $conversation->channel->audioFormat() }}">ভয়েস</button>
                             <textarea class="field max-h-40 min-w-0 flex-1 [field-sizing:content]" name="body" rows="1" placeholder="রিপ্লাই লিখুন" aria-label="রিপ্লাই">{{ old('body') }}</textarea>
                             <button type="submit" class="btn shrink-0">পাঠান</button>
                         </fieldset>
+                        <div id="recording" hidden class="flex items-center gap-3">
+                            <span class="size-3 animate-pulse rounded-full bg-red-600"></span>
+                            <span>রেকর্ড হচ্ছে <span id="record-time">0:00</span></span>
+                            <button type="button" id="record-cancel" class="btn-quiet ml-auto">বাতিল</button>
+                            <button type="button" id="record-send" class="btn">পাঠান</button>
+                        </div>
                         <p id="picked" class="mt-1 truncate text-sm text-soft"></p>
                     </form>
                 </div>
