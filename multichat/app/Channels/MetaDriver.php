@@ -1,0 +1,89 @@
+<?php
+
+namespace App\Channels;
+
+use App\Models\Message;
+use App\Models\Setting;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\URL;
+
+abstract class MetaDriver implements ChannelDriver
+{
+    public const DEFAULT_VERSION = 'v27.0';
+
+    protected string $host = 'https://graph.facebook.com';
+
+    abstract protected function token(): string;
+
+    protected function setting(string $key, string $label): string
+    {
+        return Setting::get($key) ?? throw new ChannelException("সেটিংসে {$label} দেওয়া নেই।");
+    }
+
+    protected function http(): PendingRequest
+    {
+        return Http::withToken($this->token())
+            ->baseUrl($this->host.'/'.Setting::get('graph_version', self::DEFAULT_VERSION))
+            ->acceptJson()
+            ->connectTimeout(5)
+            ->timeout(20);
+    }
+
+    /** Runs a request and turns every kind of failure into a ChannelException. */
+    protected function call(callable $request): array
+    {
+        try {
+            /** @var Response $response */
+            $response = $request($this->http());
+        } catch (ConnectionException) {
+            throw new ChannelException('Meta-র সার্ভারের সাথে যোগাযোগ করা যায়নি। মেসেজটা গেছে কি না নিশ্চিত নয়।');
+        }
+
+        if ($response->failed()) {
+            throw new ChannelException($this->explain($response));
+        }
+
+        return $response->json() ?? [];
+    }
+
+    private function explain(Response $response): string
+    {
+        $code = (int) $response->json('error.code');
+        $detail = $response->json('error.error_data.details') ?? $response->json('error.message') ?? 'HTTP '.$response->status();
+
+        Log::warning('Meta API error', ['driver' => static::class, 'status' => $response->status(), 'error' => $response->json('error')]);
+
+        $hint = match ($code) {
+            190 => 'Access token-এর মেয়াদ শেষ বা token ভুল। সেটিংসে নতুন token দিন।',
+            131047 => '২৪ ঘণ্টা পার হয়ে গেছে, তাই মেসেজ পাঠানো যায়নি।',
+            613, 130429 => 'খুব দ্রুত অনেক মেসেজ পাঠানো হয়েছে। একটু পরে চেষ্টা করুন।',
+            551, 1545041 => 'এই কাস্টমারকে এখন মেসেজ পাঠানো যাচ্ছে না।',
+            default => 'Meta মেসেজ বা অনুরোধটা নেয়নি।',
+        };
+
+        return "{$hint} ({$code}: {$detail})";
+    }
+
+    /** Messenger and Instagram fetch images themselves, so they need a public link. */
+    protected function publicMediaUrl(Message $message): string
+    {
+        $base = $this->setting('public_url', 'Public URL');
+
+        return rtrim($base, '/').URL::temporarySignedRoute('media.public', now()->addHour(), $message, absolute: false);
+    }
+
+    protected function messageId(array $response, string $path): string
+    {
+        return data_get($response, $path) ?? throw new ChannelException('Meta মেসেজের কোনো ID ফেরত দেয়নি।');
+    }
+
+    public function download(string $mediaRef, string $toFile): Response
+    {
+        // Attachment links are pre-signed; the token must not be sent to them.
+        return Http::connectTimeout(5)->timeout(90)->sink($toFile)->get($mediaRef)->throw();
+    }
+}

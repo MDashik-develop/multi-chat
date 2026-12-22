@@ -1,0 +1,28 @@
+@import 'tailwindcss';
+
+@theme {
+    --font-sans: 'Hind Siliguri', ui-sans-serif, system-ui, sans-serif;
+    --color-ink: #17212b;
+    --color-soft: #5b6875;
+    --color-line: #dde3e8;
+    --color-ground: #f1f4f6;
+    --color-brand: #0f5c6e;
+    --color-brand-dark: #0a4553;
+    --color-messenger: #0866d6;
+    --color-instagram: #b8306f;
+    --color-whatsapp: #147a45;
+}
+
+@layer base {
+    [hidden] { display: none !important; }
+    button, summary, select { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+}
+
+@layer components {
+    .field { @apply w-full rounded-md border border-line bg-white px-3 py-2 text-ink placeholder:text-soft; }
+    .btn { @apply rounded-md bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark disabled:opacity-50; }
+    .btn-quiet { @apply rounded-md border border-line bg-white px-3 py-2 font-semibold text-ink hover:bg-ground; }
+    .tab { @apply rounded-md px-2.5 py-1 text-sm text-soft hover:bg-ground; }
+    .tab[aria-current] { @apply bg-ink text-white; }
+}

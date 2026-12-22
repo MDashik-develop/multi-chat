@@ -1,0 +1,210 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Conversation;
+use App\Models\Message;
+use App\Models\Setting;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class InboxTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $agent;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake();
+        $this->agent = User::factory()->create();
+        $this->actingAs($this->agent);
+        foreach (['messenger_page_token' => 'pt', 'instagram_token' => 'it', 'whatsapp_token' => 'wt', 'whatsapp_phone_number_id' => '111', 'public_url' => 'https://chat.example.com'] as $key => $value) {
+            Setting::put($key, $value);
+        }
+    }
+
+    private function chat(array $attributes = []): Conversation
+    {
+        return Conversation::create(['channel' => 'messenger', 'external_id' => 'CUST', 'name' => 'রহিম', 'last_inbound_at' => now()->subHour(), 'last_message_at' => now()->subHour(), 'status' => 'open', ...$attributes]);
+    }
+
+    public function test_messenger_reply(): void
+    {
+        Http::fake(['*' => Http::response(['message_id' => 'mid.1'])]);
+        $this->postJson(route('chat.send', $this->chat()), ['body' => '৫০০ টাকা'])->assertOk();
+
+        $message = Message::sole();
+        $this->assertSame(['sent', 'mid.1', $this->agent->id], [$message->status, $message->external_id, $message->user_id]);
+        Http::assertSent(fn ($r) => $r->url() === 'https://graph.facebook.com/v27.0/me/messages'
+            && $r->hasHeader('Authorization', 'Bearer pt')
+            && $r['recipient']['id'] === 'CUST' && $r['messaging_type'] === 'RESPONSE' && $r['message']['text'] === '৫০০ টাকা');
+    }
+
+    public function test_instagram_reply(): void
+    {
+        Http::fake(['*' => Http::response(['message_id' => 'ig.1'])]);
+        $this->postJson(route('chat.send', $this->chat(['channel' => 'instagram'])), ['body' => 'hi'])->assertOk();
+        Http::assertSent(fn ($r) => $r->url() === 'https://graph.instagram.com/v27.0/me/messages' && $r->hasHeader('Authorization', 'Bearer it'));
+    }
+
+    public function test_whatsapp_uses_phone_or_falls_back_to_user_id(): void
+    {
+        Http::fake(['*' => Http::sequence()->push(['messages' => [['id' => 'w1']]])->push(['messages' => [['id' => 'w2']]])]);
+        $this->postJson(route('chat.send', $this->chat(['channel' => 'whatsapp', 'external_id' => 'BD.1', 'phone' => '88017'])), ['body' => 'a'])->assertOk();
+        $this->postJson(route('chat.send', $this->chat(['channel' => 'whatsapp', 'external_id' => 'BD.2'])), ['body' => 'b'])->assertOk();
+
+        Http::assertSent(fn ($r) => ($r['to'] ?? null) === '+88017' && ! isset($r['recipient']));
+        Http::assertSent(fn ($r) => ($r['recipient'] ?? null) === 'BD.2' && ! isset($r['to']));
+    }
+
+    public function test_image_link_given_to_meta_works_without_login(): void
+    {
+        Http::fake(['*' => Http::response(['message_id' => 'mid.1'])]);
+        $this->post(route('chat.send', $this->chat()), ['image' => UploadedFile::fake()->image('a.jpg')])->assertRedirect();
+
+        $url = Http::recorded()[0][0]['message']['attachment']['payload']['url'];
+        $this->assertStringStartsWith('https://chat.example.com/m/', $url);
+        auth()->logout();
+        $path = substr($url, strlen('https://chat.example.com'));
+        $this->get($path)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->get(strtok($path, '?'))->assertForbidden();
+    }
+
+    public function test_whatsapp_image_is_uploaded_then_sent(): void
+    {
+        Http::fake(['*/111/media' => Http::response(['id' => 'M1']), '*/111/messages' => Http::response(['messages' => [['id' => 'w1']]])]);
+        $this->postJson(route('chat.send', $this->chat(['channel' => 'whatsapp', 'phone' => '88017'])), ['image' => UploadedFile::fake()->image('a.png')])->assertOk();
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/messages') && $r['image'] === ['id' => 'M1']);
+        $this->assertSame('sent', Message::sole()->status);
+    }
+
+    public function test_closed_window_blocks_sending(): void
+    {
+        $this->postJson(route('chat.send', $this->chat(['last_inbound_at' => now()->subHours(25)])), ['body' => 'hi'])->assertUnprocessable();
+        $this->assertDatabaseEmpty('messages');
+        Http::assertNothingSent();
+    }
+
+    public function test_api_failure_is_shown_on_the_message(): void
+    {
+        Http::fake(['*' => Http::response(['error' => ['code' => 190, 'message' => 'expired']], 400)]);
+        $chat = $this->chat();
+        $this->postJson(route('chat.send', $chat), ['body' => 'hi'])->assertOk();
+        $this->assertSame('failed', Message::sole()->status);
+        $this->get(route('chat', $chat))->assertOk()->assertSee('Access token');
+    }
+
+    public function test_echo_that_arrives_first_is_replaced_by_our_copy(): void
+    {
+        $chat = $this->chat();
+        Http::fake(function () use ($chat) {
+            $chat->messages()->create(['direction' => 'out', 'external_id' => 'mid.1', 'body' => 'hi', 'status' => 'sent', 'sent_at' => now()]);
+
+            return Http::response(['message_id' => 'mid.1']);
+        });
+        $this->postJson(route('chat.send', $chat), ['body' => 'hi'])->assertOk();
+        $this->assertSame($this->agent->id, Message::sole()->user_id);
+    }
+
+    public function test_instagram_limit_counts_bytes(): void
+    {
+        $this->postJson(route('chat.send', $this->chat(['channel' => 'instagram'])), ['body' => str_repeat('ক', 334)])->assertUnprocessable();
+    }
+
+    public function test_pages_filters_and_escaping(): void
+    {
+        $chat = $this->chat(['unread_count' => 2, 'preview' => '<script>x</script>']);
+        $chat->messages()->create(['direction' => 'in', 'external_id' => 'a', 'body' => '<script>alert(1)</script> 100%', 'status' => 'received', 'sent_at' => now()]);
+        $this->chat(['channel' => 'whatsapp', 'external_id' => 'x', 'name' => 'করিম']);
+
+        $this->get('/')->assertOk()->assertSee('রহিম')->assertSee('করিম')->assertDontSee('<script>x', false);
+        $this->get('/?channel=whatsapp')->assertSee('করিম')->assertDontSee('রহিম');
+        $this->get('/?q=100%25')->assertSee('রহিম')->assertDontSee('করিম');
+        $this->get('/?view=mine')->assertDontSee('রহিম');
+        $this->getJson('/poll?chat='.$chat->id.'&visible=0')->assertOk()->assertJson(['unread' => 1, 'canReply' => true]);
+        $this->assertSame(2, $chat->fresh()->unread_count);
+        $this->get(route('chat', $chat))->assertOk()->assertDontSee('<script>alert', false);
+        $this->assertSame(0, $chat->fresh()->unread_count);
+    }
+
+    public function test_assign_note_and_status(): void
+    {
+        $chat = $this->chat();
+        $this->patch(route('chat.update', $chat), ['assigned_to' => $this->agent->id]);
+        $this->patch(route('chat.update', $chat), ['status' => 'closed']);
+        $this->patch(route('chat.update', $chat), ['note' => 'VIP', 'channel' => 'whatsapp']);
+        $chat->refresh();
+        $this->assertSame([$this->agent->id, 'closed', 'VIP', 'messenger'], [$chat->assigned_to, $chat->status, $chat->note, $chat->channel->value]);
+    }
+
+    public function test_customer_html_file_is_download_only(): void
+    {
+        Storage::put('media/x.html', '<script>1</script>');
+        $message = $this->chat()->messages()->create(['direction' => 'in', 'type' => 'file', 'media_path' => 'media/x.html', 'media_mime' => 'text/html', 'sent_at' => now()]);
+        $response = $this->get(route('media', $message))->assertOk()->assertHeader('Content-Type', 'application/octet-stream');
+        $this->assertStringStartsWith('attachment', $response->headers->get('Content-Disposition'));
+    }
+
+    public function test_access_rules(): void
+    {
+        $this->get('/settings')->assertForbidden();
+        $this->get('/team')->assertForbidden();
+        $this->agent->update(['is_active' => false]);
+        $this->get('/')->assertRedirect('/login');
+        $this->get('/')->assertRedirect('/login');
+    }
+
+    public function test_settings_are_encrypted_and_secrets_never_shown(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $this->put('/settings/messenger', ['messenger_page_token' => 'TOPSECRET'])->assertSessionHasNoErrors();
+        $this->get('/settings')->assertOk()->assertDontSee('TOPSECRET')->assertSee('https://chat.example.com/webhooks/meta');
+        $this->assertStringNotContainsString('TOPSECRET', DB::table('settings')->where('key', 'messenger_page_token')->value('value'));
+
+        $this->put('/settings/messenger', ['messenger_page_token' => '']);
+        $this->assertSame('TOPSECRET', Setting::get('messenger_page_token'));
+        $this->put('/settings/messenger', ['clear' => ['messenger_page_token' => 1]]);
+        $this->assertNull(Setting::get('messenger_page_token'));
+        $this->put('/settings/app', ['public_url' => 'http://x.com'])->assertSessionHasErrors('public_url');
+    }
+
+    public function test_connect_checks_and_subscribes(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        Http::fake(['*/me?*' => Http::response(['user_id' => '77', 'username' => 'shop']), '*/77/subscribed_apps' => Http::response(['success' => true])]);
+        $this->post('/settings/instagram/connect')->assertSessionHasNoErrors();
+        $this->assertSame('@shop', Setting::get('connected_instagram'));
+        Setting::put('whatsapp_token', null);
+        $this->post('/settings/whatsapp/connect')->assertSessionHasErrors('whatsapp');
+    }
+
+    public function test_instagram_token_refresh(): void
+    {
+        Http::fake(['graph.instagram.com/refresh_access_token*' => Http::response(['access_token' => 'new'])]);
+        $this->artisan('multichat:refresh-instagram')->assertSuccessful();
+        $this->assertSame('new', Setting::get('instagram_token'));
+    }
+
+    public function test_demo_and_team(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $this->post('/demo', ['channel' => 'whatsapp', 'name' => 'সুমি', 'body' => 'হ্যালো'])->assertRedirect();
+        $this->postJson(route('chat.send', Conversation::sole()), ['body' => 'ok'])->assertOk();
+        Http::assertNothingSent();
+        $this->assertDatabaseHas('messages', ['body' => 'ok', 'status' => 'sent']);
+        $this->delete('/demo');
+        $this->assertDatabaseEmpty('conversations');
+
+        $this->post('/team', ['name' => 'আশা', 'email' => 'a@example.com', 'password' => 'long-enough-1'])->assertSessionHasNoErrors();
+        $this->get('/team')->assertOk()->assertSee('আশা');
+        auth()->logout();
+        $this->post('/login', ['email' => 'a@example.com', 'password' => 'long-enough-1'])->assertRedirect('/');
+    }
+}

@@ -1,0 +1,80 @@
+<?php
+
+namespace App\Channels;
+
+use App\Models\Conversation;
+use App\Models\Message;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+
+/** @see https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/send-messages */
+class WhatsAppDriver extends MetaDriver
+{
+    protected function token(): string
+    {
+        return $this->setting('whatsapp_token', 'WhatsApp Access Token');
+    }
+
+    private function phoneNumberId(): string
+    {
+        return $this->setting('whatsapp_phone_number_id', 'Phone Number ID');
+    }
+
+    private function send(Conversation $conversation, string $type, array $content): string
+    {
+        // Customers with a username may not share a phone number; they are reached by user id.
+        $to = $conversation->phone
+            ? ['to' => '+'.$conversation->phone]
+            : ['recipient' => $conversation->external_id];
+
+        return $this->messageId($this->call(fn ($http) => $http->post('/'.$this->phoneNumberId().'/messages', [
+            'messaging_product' => 'whatsapp',
+            'recipient_type' => 'individual',
+            ...$to,
+            'type' => $type,
+            $type => $content,
+        ])), 'messages.0.id');
+    }
+
+    public function sendText(Conversation $conversation, string $text): string
+    {
+        return $this->send($conversation, 'text', ['body' => $text, 'preview_url' => true]);
+    }
+
+    public function sendImage(Conversation $conversation, Message $message): string
+    {
+        $upload = $this->call(fn ($http) => $http
+            ->attach('file', Storage::get($message->media_path), basename($message->media_path), ['Content-Type' => $message->media_mime])
+            ->post('/'.$this->phoneNumberId().'/media', ['messaging_product' => 'whatsapp']));
+
+        return $this->send($conversation, 'image', ['id' => $this->messageId($upload, 'id')]);
+    }
+
+    public function profile(Conversation $conversation): array
+    {
+        return []; // WhatsApp includes the name in every webhook.
+    }
+
+    public function download(string $mediaRef, string $toFile): Response
+    {
+        // The link behind a media id expires after five minutes, so look it up every time.
+        $url = $this->messageId($this->call(fn ($http) => $http->get('/'.$mediaRef)), 'url');
+
+        return Http::withToken($this->token())->connectTimeout(5)->timeout(90)->sink($toFile)->get($url)->throw();
+    }
+
+    public function test(): string
+    {
+        $data = $this->call(fn ($http) => $http->get('/'.$this->phoneNumberId(), ['fields' => 'display_phone_number,verified_name']));
+
+        return trim(($data['verified_name'] ?? '').' '.($data['display_phone_number'] ?? '')) ?: 'WhatsApp';
+    }
+
+    public function subscribe(): void
+    {
+        $account = $this->setting('whatsapp_business_account_id', 'WhatsApp Business Account ID');
+
+        $this->call(fn ($http) => $http->post("/{$account}/subscribed_apps"));
+    }
+}

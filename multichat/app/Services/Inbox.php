@@ -1,0 +1,188 @@
+<?php
+
+namespace App\Services;
+
+use App\Channels\ChannelException;
+use App\Channels\Channels;
+use App\Enums\Channel;
+use App\Jobs\DownloadMedia;
+use App\Jobs\FetchProfile;
+use App\Models\Conversation;
+use App\Models\Message;
+use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+
+/** Everything that changes a conversation. Knows nothing about HTTP or Blade. */
+class Inbox
+{
+    public function __construct(private Channels $channels) {}
+
+    public function conversation(Channel $channel, string $externalId, array $attributes = []): Conversation
+    {
+        $attributes = array_filter($attributes, fn ($value) => $value !== null && $value !== '');
+
+        $conversation = Conversation::firstOrCreate(['channel' => $channel, 'external_id' => $externalId], $attributes);
+
+        if (! $conversation->wasRecentlyCreated) {
+            $conversation->update($attributes);
+        } elseif (! $conversation->is_demo && $channel !== Channel::WhatsApp) {
+            FetchProfile::dispatch($conversation)->afterCommit();
+        }
+
+        return $conversation;
+    }
+
+    /**
+     * Stores a message that arrived by webhook. Meta redelivers events, so the
+     * same external id must never be counted twice.
+     */
+    public function record(Conversation $conversation, string $direction, string $externalId, Carbon $sentAt, array $content): Message
+    {
+        return DB::transaction(function () use ($conversation, $direction, $externalId, $sentAt, $content) {
+            $message = Message::firstOrCreate(['external_id' => $externalId], [
+                'conversation_id' => $conversation->id,
+                'direction' => $direction,
+                'status' => $direction === 'in' ? 'received' : 'sent',
+                'sent_at' => $sentAt,
+                ...$content,
+            ]);
+
+            if (! $message->wasRecentlyCreated) {
+                return $message;
+            }
+
+            $this->touch($conversation, $message);
+
+            if ($message->media_ref) {
+                DownloadMedia::dispatch($message)->afterCommit();
+            }
+
+            return $message;
+        });
+    }
+
+    private function touch(Conversation $conversation, Message $message): void
+    {
+        $conversation = Conversation::lockForUpdate()->findOrFail($conversation->id);
+
+        if ($message->direction === 'in') {
+            $conversation->unread_count++;
+            $conversation->status = 'open';
+
+            if (! $conversation->last_inbound_at || $message->sent_at->gt($conversation->last_inbound_at)) {
+                $conversation->last_inbound_at = $message->sent_at;
+            }
+        }
+
+        // Late deliveries must not replace a newer preview.
+        if (! $conversation->last_message_at || $message->sent_at->gte($conversation->last_message_at)) {
+            $conversation->last_message_at = $message->sent_at;
+            $conversation->preview = ($message->direction === 'out' ? 'আপনি: ' : '').$message->preview();
+        }
+
+        $conversation->save();
+    }
+
+    public function sendText(Conversation $conversation, User $user, string $text): Message
+    {
+        return $this->send($conversation, $user, ['type' => 'text', 'body' => $text],
+            fn ($driver, $message) => $driver->sendText($conversation, $text));
+    }
+
+    public function sendImage(Conversation $conversation, User $user, UploadedFile $image): Message
+    {
+        $content = [
+            'type' => 'image',
+            'media_mime' => $image->getMimeType(),
+            'media_path' => $image->store('media/'.$conversation->id),
+        ];
+
+        return $this->send($conversation, $user, $content,
+            fn ($driver, $message) => $driver->sendImage($conversation, $message));
+    }
+
+    private function send(Conversation $conversation, User $user, array $content, callable $deliver): Message
+    {
+        if (! $conversation->canReply()) {
+            throw new ChannelException('২৪ ঘণ্টা পার হয়ে গেছে। কাস্টমার আবার মেসেজ দিলে রিপ্লাই করা যাবে।');
+        }
+
+        $message = DB::transaction(function () use ($conversation, $user, $content) {
+            $message = $conversation->messages()->create([
+                ...$content,
+                'direction' => 'out',
+                'user_id' => $user->id,
+                'status' => 'pending',
+                'sent_at' => now(),
+            ]);
+            $this->touch($conversation, $message);
+
+            return $message;
+        });
+
+        try {
+            $this->confirmSent($message, $deliver($this->channels->for($conversation), $message));
+        } catch (ChannelException $e) {
+            $message->update(['status' => 'failed', 'error' => $e->getMessage()]);
+        }
+
+        return $message;
+    }
+
+    /** Meta may echo our own message back before its API call returns; keep our copy. */
+    private function confirmSent(Message $message, string $externalId): void
+    {
+        $confirm = fn () => DB::transaction(function () use ($message, $externalId) {
+            Message::where('external_id', $externalId)->whereKeyNot($message->id)->delete();
+            $message->update(['status' => 'sent', 'external_id' => $externalId]);
+        });
+
+        try {
+            $confirm();
+        } catch (UniqueConstraintViolationException) {
+            $confirm();
+        }
+    }
+
+    /** Moves outgoing messages forward to a status, never backwards. */
+    public function advance($messages, string $status, ?string $error = null): void
+    {
+        $earlier = $status === 'failed'
+            ? ['pending', 'sent']
+            : array_keys(array_filter(Message::PROGRESS, fn ($rank) => $rank < Message::PROGRESS[$status]));
+
+        $messages->where('direction', 'out')->whereNotNull('external_id')->whereIn('status', $earlier)
+            ->update(['status' => $status, 'error' => $error]);
+    }
+
+    public function markDeleted(string $externalId): void
+    {
+        $message = Message::firstWhere('external_id', $externalId);
+
+        if (! $message) {
+            return;
+        }
+
+        if ($message->media_path) {
+            Storage::delete($message->media_path);
+        }
+
+        $message->update(['type' => 'deleted', 'body' => null, 'media_ref' => null, 'media_path' => null, 'media_mime' => null, 'media_name' => null]);
+
+        $latest = $message->conversation->messages()->orderByDesc('sent_at')->orderByDesc('id')->first();
+        if ($latest->is($message)) {
+            $message->conversation->update(['preview' => $message->preview()]);
+        }
+    }
+
+    public function markRead(Conversation $conversation): void
+    {
+        if ($conversation->unread_count > 0) {
+            $conversation->update(['unread_count' => 0]);
+        }
+    }
+}

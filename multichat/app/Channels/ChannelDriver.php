@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Channels;
+
+use App\Models\Conversation;
+use App\Models\Message;
+use Illuminate\Http\Client\Response;
+
+interface ChannelDriver
+{
+    /** Sends the text and returns the channel's message id. */
+    public function sendText(Conversation $conversation, string $text): string;
+
+    /** Sends the image stored on the message and returns the channel's message id. */
+    public function sendImage(Conversation $conversation, Message $message): string;
+
+    /** @return array{name?: ?string, username?: ?string} */
+    public function profile(Conversation $conversation): array;
+
+    /** Downloads an incoming attachment into the given file. */
+    public function download(string $mediaRef, string $toFile): Response;
+
+    /** Checks the saved credentials and returns the connected account's name. */
+    public function test(): string;
+
+    /** Asks Meta to deliver this account's events to our webhook. */
+    public function subscribe(): void;
+}

@@ -1,0 +1,206 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\Channel;
+use App\Jobs\DownloadMedia;
+use App\Jobs\FetchProfile;
+use App\Models\Conversation;
+use App\Models\Message;
+use App\Models\Setting;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class WebhookTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Queue::fake();
+        Setting::put('meta_app_secret', 'meta-secret');
+        Setting::put('instagram_app_secret', 'ig-secret');
+        Setting::put('whatsapp_phone_number_id', '111');
+        Setting::put('webhook_verify_token', 'verify-me');
+    }
+
+    private function deliver(array $payload, string $secret = 'meta-secret')
+    {
+        $body = json_encode($payload);
+
+        return $this->call('POST', '/webhooks/meta', server: [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $body, $secret),
+        ], content: $body);
+    }
+
+    private function messaging(string $object, array $event): array
+    {
+        return ['object' => $object, 'entry' => [['id' => 'PAGE', 'time' => 1, 'messaging' => [$event]]]];
+    }
+
+    private function incoming(array $message, int $timestamp = 1798000000123): array
+    {
+        return ['sender' => ['id' => 'CUST'], 'recipient' => ['id' => 'PAGE'], 'timestamp' => $timestamp, 'message' => $message];
+    }
+
+    private function whatsapp(array $value, string $number = '111'): array
+    {
+        return ['object' => 'whatsapp_business_account', 'entry' => [['id' => 'WABA', 'changes' => [['field' => 'messages', 'value' => [
+            'messaging_product' => 'whatsapp', 'metadata' => ['phone_number_id' => $number], ...$value,
+        ]]]]]];
+    }
+
+    private function waText(string $id, array $ids, array $contact = []): array
+    {
+        return $this->whatsapp([
+            'contacts' => [['profile' => ['name' => 'রহিম'], ...$contact]],
+            'messages' => [[...$ids, 'id' => $id, 'timestamp' => '1798000000', 'type' => 'text', 'text' => ['body' => 'দাম কত?']]],
+        ]);
+    }
+
+    public function test_verification_handshake(): void
+    {
+        $this->get('/webhooks/meta?hub.mode=subscribe&hub.verify_token=verify-me&hub.challenge=42')->assertOk()->assertSeeText('42');
+        $this->get('/webhooks/meta?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=42')->assertForbidden();
+    }
+
+    public function test_unsigned_or_wrongly_signed_events_are_rejected(): void
+    {
+        $payload = $this->messaging('page', $this->incoming(['mid' => 'm1', 'text' => 'hi']));
+
+        $this->postJson('/webhooks/meta', $payload)->assertForbidden();
+        $this->deliver($payload, 'wrong')->assertForbidden();
+        $this->deliver($payload, 'ig-secret')->assertForbidden();
+        Setting::put('meta_app_secret', null);
+        $this->deliver($payload, '')->assertForbidden();
+        $this->assertDatabaseEmpty('messages');
+    }
+
+    public function test_messenger_message_is_stored_once(): void
+    {
+        $payload = $this->messaging('page', $this->incoming(['mid' => 'm1', 'text' => 'দাম কত?']));
+        $this->deliver($payload)->assertOk();
+        $this->deliver($payload)->assertOk();
+
+        $conversation = Conversation::sole();
+        $this->assertSame(Channel::Messenger, $conversation->channel);
+        $this->assertSame(1, $conversation->unread_count);
+        $this->assertSame('দাম কত?', Message::sole()->body);
+        Queue::assertPushed(FetchProfile::class, 1);
+    }
+
+    public function test_message_ids_are_case_sensitive(): void
+    {
+        $this->deliver($this->messaging('page', $this->incoming(['mid' => 'mAb', 'text' => 'one'])));
+        $this->deliver($this->messaging('page', $this->incoming(['mid' => 'mab', 'text' => 'two'])));
+        $this->assertDatabaseCount('messages', 2);
+    }
+
+    public function test_instagram_accepts_either_app_secret(): void
+    {
+        $this->deliver($this->messaging('instagram', $this->incoming(['mid' => 'i1', 'text' => 'a'])), 'ig-secret')->assertOk();
+        $this->deliver($this->messaging('instagram', $this->incoming(['mid' => 'i2', 'text' => 'b'])))->assertOk();
+        $this->assertSame(2, Conversation::sole()->messages()->count());
+    }
+
+    public function test_attachments_with_text_are_all_kept(): void
+    {
+        $this->deliver($this->messaging('page', $this->incoming(['mid' => 'm1', 'text' => 'দেখুন', 'attachments' => [
+            ['type' => 'image', 'payload' => ['url' => 'https://cdn.example/a.jpg']],
+            ['type' => 'image', 'payload' => ['url' => 'https://cdn.example/b.jpg']],
+        ]])));
+        $this->assertDatabaseCount('messages', 3);
+        Queue::assertPushed(DownloadMedia::class, 2);
+    }
+
+    public function test_echo_is_outgoing_and_does_not_open_the_reply_window(): void
+    {
+        $this->deliver($this->messaging('page', [
+            'sender' => ['id' => 'PAGE'], 'recipient' => ['id' => 'CUST'], 'timestamp' => now()->getTimestampMs(),
+            'message' => ['mid' => 'e1', 'is_echo' => true, 'text' => 'from phone'],
+        ]));
+        $conversation = Conversation::sole();
+        $this->assertSame('CUST', $conversation->external_id);
+        $this->assertSame('out', Message::sole()->direction);
+        $this->assertFalse($conversation->canReply());
+        $this->assertSame(0, $conversation->unread_count);
+    }
+
+    public function test_messenger_receipts_never_move_backwards(): void
+    {
+        $this->deliver($this->messaging('page', [
+            'sender' => ['id' => 'PAGE'], 'recipient' => ['id' => 'CUST'], 'timestamp' => 1000, 'message' => ['mid' => 'e1', 'is_echo' => true, 'text' => 'x'],
+        ]));
+        $this->deliver($this->messaging('page', ['sender' => ['id' => 'CUST'], 'recipient' => ['id' => 'PAGE'], 'read' => ['watermark' => 1000]]));
+        $this->assertSame('read', Message::sole()->status);
+        $this->deliver($this->messaging('page', ['sender' => ['id' => 'CUST'], 'recipient' => ['id' => 'PAGE'], 'delivery' => ['mids' => ['e1'], 'watermark' => 1000]]));
+        $this->assertSame('read', Message::sole()->status);
+    }
+
+    public function test_instagram_unsend_removes_content(): void
+    {
+        $this->deliver($this->messaging('instagram', $this->incoming(['mid' => 'i1', 'text' => 'গোপন'])));
+        $this->deliver($this->messaging('instagram', $this->incoming(['mid' => 'i1', 'is_deleted' => true])));
+        $this->assertNull(Message::sole()->body);
+        $this->assertStringNotContainsString('গোপন', Conversation::sole()->preview);
+    }
+
+    public function test_whatsapp_customer_keeps_one_conversation_when_ids_change(): void
+    {
+        $this->deliver($this->waText('w1', ['from' => '88017'], ['wa_id' => '88017']))->assertOk();
+        $this->deliver($this->waText('w2', ['from' => '88017', 'from_user_id' => 'BD.1'], ['wa_id' => '88017', 'user_id' => 'BD.1']));
+        $this->deliver($this->waText('w3', ['from_user_id' => 'BD.1'], ['user_id' => 'BD.1']));
+        $this->deliver($this->waText('w4', ['from' => '88017'], ['wa_id' => '88017']));
+
+        $conversation = Conversation::sole();
+        $this->assertSame(['BD.1', '88017', 'রহিম', 4], [$conversation->external_id, $conversation->phone, $conversation->name, $conversation->unread_count]);
+    }
+
+    public function test_whatsapp_ignores_other_numbers(): void
+    {
+        $payload = $this->waText('w1', ['from' => '88017']);
+        $payload['entry'][0]['changes'][0]['value']['metadata']['phone_number_id'] = '999';
+        $this->deliver($payload)->assertOk();
+        $this->assertDatabaseEmpty('messages');
+    }
+
+    public function test_whatsapp_failed_status_is_final_and_explained(): void
+    {
+        $this->deliver($this->waText('w1', ['from' => '88017']));
+        $message = Conversation::sole()->messages()->create(['direction' => 'out', 'external_id' => 'out1', 'body' => 'x', 'status' => 'sent', 'sent_at' => now()]);
+
+        $this->deliver($this->whatsapp(['statuses' => [['id' => 'out1', 'status' => 'failed', 'errors' => [['title' => 'T', 'error_data' => ['details' => 'কারণ']]]]]]));
+        $this->deliver($this->whatsapp(['statuses' => [['id' => 'out1', 'status' => 'sent']]]));
+        $this->assertSame(['failed', 'কারণ'], [$message->fresh()->status, $message->fresh()->error]);
+    }
+
+    public function test_late_message_does_not_replace_newer_preview(): void
+    {
+        $this->deliver($this->messaging('page', $this->incoming(['mid' => 'm2', 'text' => 'new'], 1798000100000)));
+        $this->deliver($this->messaging('page', $this->incoming(['mid' => 'm1', 'text' => 'old'], 1798000000000)));
+        $this->assertSame('new', Conversation::sole()->preview);
+    }
+
+    public function test_whatsapp_media_is_downloaded_with_the_token(): void
+    {
+        Storage::fake();
+        Setting::put('whatsapp_token', 'wa-token');
+        Http::fake([
+            'graph.facebook.com/v27.0/MEDIA*' => Http::response(['url' => 'https://lookaside.fbsbx.com/x']),
+            'lookaside.fbsbx.com/*' => Http::response(base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')),
+        ]);
+        $this->deliver($this->whatsapp(['messages' => [['from' => '88017', 'id' => 'w1', 'timestamp' => '1798000000', 'type' => 'image', 'image' => ['id' => 'MEDIA', 'mime_type' => 'text/html']]]]));
+
+        app()->call([new DownloadMedia(Message::sole()), 'handle']);
+
+        $message = Message::sole();
+        $this->assertSame('image/png', $message->media_mime);
+        Storage::assertExists($message->media_path);
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'lookaside') && $r->hasHeader('Authorization', 'Bearer wa-token'));
+    }
+}

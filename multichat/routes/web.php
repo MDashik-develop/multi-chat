@@ -1,0 +1,38 @@
+<?php
+
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DemoController;
+use App\Http\Controllers\InboxController;
+use App\Http\Controllers\MediaController;
+use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\TeamController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'create'])->name('login');
+    Route::post('/login', [AuthController::class, 'store'])->middleware('throttle:10,1');
+});
+
+Route::middleware(['auth', 'active'])->group(function () {
+    Route::post('/logout', [AuthController::class, 'destroy'])->name('logout');
+
+    Route::get('/', [InboxController::class, 'index'])->name('inbox');
+    Route::get('/poll', [InboxController::class, 'poll'])->name('inbox.poll');
+    Route::get('/chat/{conversation}', [InboxController::class, 'show'])->name('chat');
+    Route::post('/chat/{conversation}/messages', [InboxController::class, 'send'])->name('chat.send');
+    Route::patch('/chat/{conversation}', [InboxController::class, 'update'])->name('chat.update');
+    Route::get('/media/{message}', [MediaController::class, 'show'])->name('media');
+
+    Route::middleware('can:admin')->group(function () {
+        Route::get('/settings', [SettingsController::class, 'edit'])->name('settings');
+        Route::put('/settings/{section}', [SettingsController::class, 'update'])->name('settings.update');
+        Route::post('/settings/{channel}/connect', [SettingsController::class, 'connect'])->name('settings.connect');
+
+        Route::post('/demo', [DemoController::class, 'store'])->name('demo.store');
+        Route::delete('/demo', [DemoController::class, 'destroy'])->name('demo.destroy');
+
+        Route::get('/team', [TeamController::class, 'index'])->name('team');
+        Route::post('/team', [TeamController::class, 'store'])->name('team.store');
+        Route::patch('/team/{user}', [TeamController::class, 'update'])->name('team.update');
+    });
+});
