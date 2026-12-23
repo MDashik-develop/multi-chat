@@ -14,6 +14,7 @@ use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class AiReplyTest extends TestCase
@@ -206,6 +207,32 @@ class AiReplyTest extends TestCase
         $this->post('/ai/try', ['question' => 'hi'])->assertSessionHasErrors('question');
         $this->assertStringContainsString('সেকেন্ডের মধ্যে উত্তর দেয়নি', session('errors')->first('question'));
         $this->assertSame(1, $attempts);
+    }
+
+    public function test_admin_can_see_what_the_ai_did_with_the_last_message(): void
+    {
+        $this->fakeAnswer('জি');
+        $admin = User::factory()->admin()->create();
+
+        $conversation = $this->receive();
+        $this->actingAs($admin)->get('/ai')->assertOk()->assertSee('উত্তর দিয়েছে');
+
+        $conversation->update(['ai_status' => 'paused']);
+        $this->receive();
+        $this->get('/ai')->assertSee('রোবট আইকনে');
+    }
+
+    public function test_interrupted_job_answers_once_when_it_runs_again(): void
+    {
+        $this->fakeAnswer('জি');
+        Queue::fake([ReplyWithAi::class]);
+        $message = $this->receive()->messages()->sole();
+
+        foreach ([1, 2] as $attempt) {
+            app()->call([new ReplyWithAi($message), 'handle']);
+        }
+
+        $this->assertSame(1, $this->sentToCustomer());
     }
 
     public function test_photo_reaches_the_ai_only_as_a_marker(): void

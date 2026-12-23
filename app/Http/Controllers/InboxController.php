@@ -8,6 +8,7 @@ use App\Models\Conversation;
 use App\Models\User;
 use App\Services\AiAssistant;
 use App\Services\Inbox;
+use App\Services\QueueAfterResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
@@ -31,8 +32,10 @@ class InboxController extends Controller
     }
 
     /** The parts of the page that change on their own, as HTML. */
-    public function poll(Request $request)
+    public function poll(Request $request, QueueAfterResponse $queue)
     {
+        $queue->nudge();
+
         $conversation = $request->integer('chat') ? Conversation::find($request->integer('chat')) : null;
 
         if ($conversation && $request->boolean('visible')) {

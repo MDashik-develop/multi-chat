@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Channels\ChannelException;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\Setting;
 use App\Services\AiAnswer;
 use App\Services\AiAssistant;
 use App\Services\AiException;
@@ -20,8 +21,8 @@ class ReplyWithAi implements ShouldQueue
     /** Stops an endless exchange with another bot, and the bill that comes with it. */
     public const MAX_PER_HOUR = 20;
 
-    /** A retry could answer the customer twice. */
-    public int $tries = 1;
+    /** The host may kill the process halfway. Trying again is safe: a chat that has an answer is skipped. */
+    public int $tries = 2;
 
     /** Up to four AI calls with lookups in between. Must stay below the queue's retry_after. */
     public int $timeout = 170;
@@ -33,15 +34,23 @@ class ReplyWithAi implements ShouldQueue
     public function handle(AiAssistant $assistant, Inbox $inbox): void
     {
         $conversation = $this->message->conversation;
+        // Stays visible if the process dies before the outcome is noted.
+        $this->note($conversation, 'শুরু হয়েছিল, কিন্তু শেষ হয়নি');
 
-        if (! $this->isStillWanted($assistant, $conversation)) {
-            return;
+        $this->note($conversation, $this->answer($assistant, $inbox, $conversation));
+    }
+
+    /** @return string What happened, for the admin */
+    private function answer(AiAssistant $assistant, Inbox $inbox, Conversation $conversation): string
+    {
+        if ($reason = $this->reasonToSkip($assistant, $conversation)) {
+            return $reason;
         }
 
         if ($conversation->messages()->where('is_ai', true)->where('sent_at', '>', now()->subHour())->count() >= self::MAX_PER_HOUR) {
             $conversation->update(['ai_status' => 'handoff']);
 
-            return;
+            return 'এক ঘণ্টায় '.self::MAX_PER_HOUR.'টা উত্তর হয়ে গেছে, তাই স্টাফকে দিয়েছে';
         }
 
         try {
@@ -49,26 +58,34 @@ class ReplyWithAi implements ShouldQueue
         } catch (AiException $e) {
             $assistant->rememberError($e);
 
-            return;
+            return 'উত্তর লিখতে পারেনি: '.$e->getMessage();
         }
 
         // Writing took seconds. Look again before sending, one job at a time per chat.
-        Cache::lock('ai-reply:'.$conversation->id, 60)->block(20, function () use ($assistant, $inbox, $conversation, $answer): void {
-            if ($this->isStillWanted($assistant, $conversation->refresh())) {
-                $this->deliver($inbox, $conversation, $answer);
-            }
-        });
+        return Cache::lock('ai-reply:'.$conversation->id, 60)->block(20, fn (): string => $this->reasonToSkip($assistant, $conversation->refresh())
+            ?? $this->deliver($inbox, $conversation, $answer));
     }
 
-    /** False once the customer wrote more (that message has its own job) or anyone replied. */
-    private function isStillWanted(AiAssistant $assistant, Conversation $conversation): bool
+    /** Null while an answer is wanted. */
+    private function reasonToSkip(AiAssistant $assistant, Conversation $conversation): ?string
     {
-        return $assistant->mayAnswer($conversation)
-            && $this->message->sent_at->gt(now()->subHour())
-            && $conversation->messages()->orderByDesc('sent_at')->orderByDesc('id')->value('id') === $this->message->id;
+        return match (true) {
+            ! $assistant->isOnForChannel($conversation->channel) => 'বাদ দিয়েছে: এই চ্যানেলে AI বন্ধ',
+            $conversation->ai_status === 'paused' => 'বাদ দিয়েছে: স্টাফ নিজে রিপ্লাই দেওয়ায় এই চ্যাটে AI থেমে আছে। চ্যাটের উপরের রোবট আইকনে চেপে চালু করুন',
+            $conversation->ai_status === 'handoff' => 'বাদ দিয়েছে: চ্যাটটা মানুষের জন্য অপেক্ষা করছে। চ্যাটের উপরের রোবট আইকনে চেপে AI চালু করুন',
+            ! $conversation->canReply(), $this->message->sent_at->lte(now()->subHour()) => 'বাদ দিয়েছে: মেসেজটা পুরোনো',
+            // That message has its own job, or someone already replied.
+            $conversation->messages()->orderByDesc('sent_at')->orderByDesc('id')->value('id') !== $this->message->id => 'বাদ দিয়েছে: এর পরে আরও মেসেজ আছে',
+            default => null,
+        };
     }
 
-    private function deliver(Inbox $inbox, Conversation $conversation, AiAnswer $answer): void
+    private function note(Conversation $conversation, string $outcome): void
+    {
+        Setting::put('ai_last_run', now(config('app.display_timezone'))->format('d/m/Y g:i:s A').', '.$conversation->displayName().' ('.$conversation->channel->label().'): '.$outcome);
+    }
+
+    private function deliver(Inbox $inbox, Conversation $conversation, AiAnswer $answer): string
     {
         $needsPerson = $answer->needsPerson || $conversation->channel->textProblem($answer->text) !== null;
 
@@ -81,6 +98,14 @@ class ReplyWithAi implements ShouldQueue
         }
 
         // Unread then means: a person should look at this.
-        $needsPerson ? $conversation->update(['ai_status' => 'handoff']) : $inbox->markRead($conversation->refresh());
+        if ($needsPerson) {
+            $conversation->update(['ai_status' => 'handoff']);
+
+            return 'নিশ্চিত ছিল না, তাই স্টাফকে দিয়েছে';
+        }
+
+        $inbox->markRead($conversation->refresh());
+
+        return $answer->text === '' ? 'উত্তর দেওয়ার দরকার মনে করেনি' : 'উত্তর দিয়েছে';
     }
 }

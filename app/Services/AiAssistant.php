@@ -73,11 +73,6 @@ class AiAssistant
         return Setting::get('ai_enabled') === '1' && in_array($channel->value, $this->channels(), true);
     }
 
-    public function mayAnswer(Conversation $conversation): bool
-    {
-        return $conversation->ai_status === null && $conversation->canReply() && $this->isOnForChannel($conversation->channel);
-    }
-
     /** @throws AiException */
     public function answer(Conversation $conversation): AiAnswer
     {

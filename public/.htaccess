@@ -1,3 +1,10 @@
+# LiteSpeed otherwise kills PHP when the caller hangs up, which cuts off AI replies
+# and downloads that continue after a webhook has been answered.
+<IfModule Litespeed>
+    RewriteEngine On
+    RewriteRule .* - [E=noabort:1]
+</IfModule>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes

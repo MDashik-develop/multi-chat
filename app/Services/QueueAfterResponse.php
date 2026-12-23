@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 
 /**
@@ -16,7 +17,19 @@ class QueueAfterResponse
     {
         // Without one of these the caller would be kept waiting for the jobs.
         if (function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request')) {
+            ignore_user_abort(true);
             app()->terminating($this->run(...));
+        }
+    }
+
+    /**
+     * Called while staff have the inbox open: finishes jobs that were cut off, for
+     * hosts without a working cron. At most every fifteen seconds.
+     */
+    public function nudge(): void
+    {
+        if (Queue::size() > 0 && Cache::add('queue-nudge', true, 15)) {
+            $this->schedule();
         }
     }
 
@@ -26,7 +39,6 @@ class QueueAfterResponse
             return;
         }
 
-        ignore_user_abort(true);
         set_time_limit(200);
         Artisan::call('queue:work', ['--stop-when-empty' => true, '--max-time' => 25]);
     }

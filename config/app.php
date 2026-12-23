@@ -67,7 +67,7 @@ return [
 
     'timezone' => 'UTC',
 
-    'version' => '2.1',
+    'version' => '2.1.1',
 
     // Locks the credentials on the settings page. Made automatically; back it up with the database.
     'settings_key_path' => storage_path('app/private/settings.key'),

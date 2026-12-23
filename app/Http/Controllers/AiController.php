@@ -12,6 +12,10 @@ use App\Services\AiException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -25,6 +29,11 @@ class AiController extends Controller
             'selectedChannels' => $assistant->channels(),
             'instructions' => AiInstruction::orderBy('id')->get(),
             'apis' => AiApi::orderBy('id')->get(),
+            'lastRun' => Setting::get('ai_last_run'),
+            'waitingJobs' => Queue::size(),
+            'lastFailure' => ($failed = DB::table('failed_jobs')->where('payload', 'like', '%ReplyWithAi%')->orderByDesc('id')->first())
+                ? Carbon::parse($failed->failed_at)->timezone(config('app.display_timezone'))->format('d/m/Y g:i A').': '.Str::limit(Str::before($failed->exception, "\n"), 250)
+                : null,
             'lastError' => Setting::get('ai_last_error'),
             // Keys never go back to the browser, only whether they exist.
             'providers' => collect(AiProvider::cases())->map(fn (AiProvider $provider): array => [

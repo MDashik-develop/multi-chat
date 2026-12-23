@@ -139,6 +139,15 @@
                 @endif
             </section>
 
+            <section id="status" class="{{ $panel }}">
+                <h2 class="text-lg font-semibold">AI এখন কী করছে</h2>
+                <dl class="mt-3 space-y-3">
+                    <div><dt class="text-sm text-soft">শেষ মেসেজে কী করেছে</dt><dd class="wrap-anywhere">{{ $lastRun ?? 'এখনো কোনো মেসেজ AI-এর কাছে পৌঁছায়নি' }}</dd></div>
+                    <div><dt class="text-sm text-soft">অপেক্ষায় থাকা কাজ</dt><dd>{{ $waitingJobs }}টা</dd></div>
+                    @if ($lastFailure)<div><dt class="text-sm text-soft">শেষ যে কাজটা ব্যর্থ হয়েছে</dt><dd class="text-sm wrap-anywhere text-danger">{{ $lastFailure }}</dd></div>@endif
+                </dl>
+            </section>
+
             <section class="{{ $panel }}">
                 <h2 class="text-lg font-semibold">AI কী পারে আর কী পারে না</h2>
                 <ul class="mt-2 list-disc space-y-1 pl-5 text-soft">
