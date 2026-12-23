@@ -91,6 +91,9 @@
     .voice .pause, .voice.playing .play { display: none; }
     .voice.playing .pause { display: block; }
 
+    /* Heatmap cell: one hue, from the page's own ground to the full chart colour */
+    .heat { background: color-mix(in oklab, var(--color-chart) var(--level), var(--color-ground)); }
+
     /* Guide and legal pages */
     .steps { counter-reset: step; }
     .step { counter-increment: step; }

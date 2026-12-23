@@ -26,6 +26,9 @@ class DemoData
 
     private const ANSWER = ['জি, আছে।', '৫৫০ টাকা।', 'সারা দেশে ডেলিভারি দিই।', 'জি, L সাইজ আছে।', 'কালো আর নীল আছে।', '২ থেকে ৩ দিনের মধ্যে পাবেন।', 'ঠিকানা আর ফোন নম্বর দিন।', 'অর্ডার কনফার্ম করেছি।', 'আর কিছু লাগবে?'];
 
+    /** Starting hours, repeated for how likely they are: busiest after work. */
+    private const HOURS = [8, 9, 10, 11, 11, 12, 13, 14, 15, 16, 17, 18, 18, 19, 19, 19, 20, 20, 20, 20, 21, 21, 21, 22];
+
     public static function staff()
     {
         return User::where('email', 'like', '%'.self::STAFF_DOMAIN);
@@ -63,10 +66,11 @@ class DemoData
         $channel = Arr::random([Channel::WhatsApp, Channel::WhatsApp, Channel::WhatsApp, Channel::WhatsApp, Channel::Messenger, Channel::Messenger, Channel::Messenger, Channel::Instagram, Channel::Instagram]);
         $start = now()->startOfMonth()->subMonths($monthsAgo);
         // A long chat lasts up to 17 hours; leave room so none ends in the future.
-        $end = $monthsAgo ? $start->copy()->addDays(27) : now()->subHours(18)->max($start);
+        $end = $monthsAgo ? $start->copy()->addDays(27) : now()->subHours(42)->max($start);
         $at = $recent
             ? now()->subMinutes(random_int(20, 300))
-            : $start->copy()->addMinutes(random_int(0, (int) $start->diffInMinutes($end)));
+            : $start->copy()->addMinutes(random_int(0, (int) $start->diffInMinutes($end)))
+                ->timezone(config('app.display_timezone'))->setTime(Arr::random(self::HOURS), random_int(0, 59))->utc()->max($start);
 
         $conversation = new Conversation([
             'channel' => $channel,

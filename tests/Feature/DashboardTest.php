@@ -39,8 +39,10 @@ class DashboardTest extends TestCase
         $this->assertSame([5, 3, 1, 1, 0, 1, 50.0], [$totals['messages'], $totals['unseen'], $totals['unseenChats'], $totals['today'], $totals['todayReceived'], $totals['orders'], $totals['orderRate']]);
 
         $this->assertSame([1, 1], [$totals['newCustomers'], $totals['waiting']]);
-        // 23 December 2026 is a Wednesday, 30 November a Monday.
-        $this->assertSame(['সোম' => 1, 'বুধ' => 1], $dashboard->weekdays()->where('total', '>', 0)->pluck('total', 'label')->all());
+        // Both arrived at 23:30 in Dhaka, the last slot: Wednesday 23 December and Monday 30 November.
+        $busy = $dashboard->busyTimes()->pluck('slots', 'label');
+        $this->assertSame([1, 1], [$busy['বুধ'][7], $busy['সোম'][7]]);
+        $this->assertSame(2, $busy->flatten()->sum());
 
         $months = $dashboard->months();
         $this->assertCount(12, $months);

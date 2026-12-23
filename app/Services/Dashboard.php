@@ -66,16 +66,23 @@ class Dashboard
         });
     }
 
-    /** Messages from customers by day of the week over the last twelve months, Saturday first. */
-    public function weekdays(): Collection
+    /**
+     * When customers write: messages received over the last twelve months, by day
+     * (Saturday first) and three-hour slot (midnight first).
+     */
+    public function busyTimes(): Collection
     {
+        $offset = $this->now()->format('P');
         $rows = Message::where('direction', 'in')->where('sent_at', '>=', $this->now()->startOfMonth()->subMonths(11)->utc())
-            ->selectRaw("dayofweek(convert_tz(sent_at, '+00:00', ?)) as day, count(*) as total", [$this->now()->format('P')])
-            ->groupBy('day')->toBase()->pluck('total', 'day');
+            ->selectRaw("dayofweek(convert_tz(sent_at, '+00:00', ?)) as day, hour(convert_tz(sent_at, '+00:00', ?)) div 3 as slot, count(*) as total", [$offset, $offset])
+            ->groupBy('day', 'slot')->toBase()->get()->groupBy('day')->map->pluck('total', 'slot');
 
         // MySQL counts from Sunday = 1 to Saturday = 7.
-        return collect([7 => 'শনি', 1 => 'রবি', 2 => 'সোম', 3 => 'মঙ্গল', 4 => 'বুধ', 5 => 'বৃহঃ', 6 => 'শুক্র'])
-            ->map(fn (string $label, int $day) => ['label' => $label, 'total' => (int) ($rows[$day] ?? 0)])->values();
+        return collect([7 => 'শনি', 1 => 'রবি', 2 => 'সোম', 3 => 'মঙ্গল', 4 => 'বুধ', 5 => 'বৃহস্পতি', 6 => 'শুক্র'])
+            ->map(fn (string $label, int $day) => [
+                'label' => $label,
+                'slots' => array_map(fn (int $slot) => (int) ($rows[$day][$slot] ?? 0), range(0, 7)),
+            ])->values();
     }
 
     public function recentOrders(int $limit = 8): Collection

@@ -10,14 +10,12 @@ class DashboardController extends Controller
     public function __invoke(Dashboard $dashboard)
     {
         $months = $dashboard->months();
-        $weekdays = $dashboard->weekdays();
 
         return view('dashboard', [
             'totals' => $dashboard->totals(),
             'months' => $months,
             'axisMax' => Dashboard::axisMax($months->max('total')),
-            'weekdays' => $weekdays,
-            'weekdayMax' => max(1, $weekdays->max('total')),
+            'busyTimes' => $dashboard->busyTimes(),
             'orders' => $dashboard->recentOrders(),
             'channels' => $dashboard->channels(),
             'staff' => $dashboard->topStaff(),

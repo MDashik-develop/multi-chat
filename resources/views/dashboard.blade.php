@@ -32,18 +32,45 @@
             </dl>
 
             <div class="grid gap-4 xl:grid-cols-3">
-            <section class="{{ $panel }} flex flex-col" aria-labelledby="by-weekday">
-                <h2 id="by-weekday" class="text-lg font-semibold">কোন বারে বেশি মেসেজ আসে</h2>
-                <p class="text-sm text-soft">কাস্টমারের পাঠানো, শেষ ১২ মাস</p>
-                <ul class="mt-6 flex h-64 flex-1 border-b border-line">
-                    @foreach ($weekdays as $day)
-                        <li class="flex flex-1 flex-col items-center justify-end" title="{{ $day['label'] }}: {{ $day['total'] }}টা মেসেজ">
-                            <span class="mb-1 text-xs font-semibold tabular-nums"><span class="sr-only">{{ $day['label'] }}: </span>{{ number_format($day['total']) }}</span>
-                            <span class="w-3/5 max-w-6 rounded-t bg-chart" style="height: {{ round($day['total'] / $weekdayMax * 85, 2) }}%"></span>
-                        </li>
-                    @endforeach
-                </ul>
-                <div class="mt-2 flex text-xs text-soft" aria-hidden="true">@foreach ($weekdays as $day)<span class="flex-1 text-center">{{ $day['label'] }}</span>@endforeach</div>
+            <section class="{{ $panel }} flex flex-col" aria-labelledby="by-time">
+                @php($times = ['12 AM', '3 AM', '6 AM', '9 AM', '12 PM', '3 PM', '6 PM', '9 PM'])
+                @php($most = $busyTimes->max(fn ($day) => max($day['slots'])))
+                <h2 id="by-time" class="text-lg font-semibold">কাস্টমার কখন বেশি লেখে</h2>
+                <p class="text-sm text-soft">
+                    @if ($most)
+                        @php($peak = $busyTimes->first(fn ($day) => max($day['slots']) === $most))
+                        @php($at = array_search($most, $peak['slots'], true))
+                        সবচেয়ে ব্যস্ত {{ $peak['label'] }}বার {{ $times[$at] }} থেকে {{ $times[($at + 1) % 8] }}
+                    @else
+                        মেসেজ আসা শুরু হলে এখানে দেখাবে
+                    @endif
+                </p>
+                <table class="mt-4 h-64 w-full flex-1 table-fixed border-separate border-spacing-0.5 text-xs text-soft">
+                    <caption class="sr-only">শেষ ১২ মাসে কাস্টমারের পাঠানো মেসেজ, বার আর সময় অনুযায়ী</caption>
+                    <tbody>
+                        @foreach ($busyTimes as $i => $day)
+                            <tr>
+                                <th scope="row" class="w-14 pr-2 text-right font-normal">{{ $day['label'] }}</th>
+                                @foreach ($day['slots'] as $slot => $count)
+                                    @php($level = $most ? (int) ceil($count / $most * 5) : 0)
+                                    <td tabindex="0" class="heat group relative rounded-sm p-0 hover:outline-2 hover:outline-ink" style="--level: {{ $level * 20 }}%">
+                                        <span class="sr-only">{{ $count }}</span>
+                                        <span class="pointer-events-none absolute z-10 hidden w-max rounded-lg border border-line bg-surface px-3 py-2 text-left text-sm text-ink shadow-lg group-hover:block group-focus:block {{ $i < 3 ? 'top-full mt-1' : 'bottom-full mb-1' }} {{ $slot < 4 ? 'left-0' : 'right-0' }}" aria-hidden="true">
+                                            <b class="block text-base">{{ number_format($count) }}টা মেসেজ</b>
+                                            <span class="text-soft">{{ $day['label'] }}বার, {{ $times[$slot] }} থেকে {{ $times[($slot + 1) % 8] }}</span>
+                                        </span>
+                                    </td>
+                                @endforeach
+                            </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot>
+                        <tr><td></td>@foreach ($times as $time)<th scope="col" class="h-5 text-left text-[11px] font-normal whitespace-nowrap">{{ $time }}</th>@endforeach</tr>
+                    </tfoot>
+                </table>
+                <p class="mt-3 flex items-center justify-end gap-1 text-xs text-soft" aria-hidden="true">
+                    কম @foreach (range(0, 5) as $level)<span class="heat size-3.5 rounded-sm" style="--level: {{ $level * 20 }}%"></span>@endforeach বেশি
+                </p>
             </section>
 
             <section class="{{ $panel }} xl:col-span-2" aria-labelledby="by-month">
