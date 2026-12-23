@@ -13,8 +13,10 @@
                     @php($colors = ['' => 'text-brand', 'messenger' => 'text-messenger', 'instagram' => 'text-instagram', 'whatsapp' => 'text-whatsapp'])
                     @foreach (['' => 'সব', ...collect(App\Enums\Channel::cases())->mapWithKeys(fn ($c) => [$c->value => $c->label()])] as $value => $label)
                         <a href="{{ route('inbox', array_filter([...$filters, 'channel' => $value])) }}" @if((string) $query['channel'] === $value) aria-current="true" @endif
-                           class="flex flex-col items-center gap-0.5 rounded-lg py-1.5 text-xs text-soft hover:bg-ground aria-[current]:bg-brand/12 aria-[current]:font-semibold aria-[current]:text-ink">
+                           class="relative flex flex-col items-center gap-0.5 rounded-lg py-1.5 text-xs text-soft hover:bg-ground aria-[current]:bg-brand/12 aria-[current]:font-semibold aria-[current]:text-ink">
                             <x-icon :name="$value ?: 'all'" class="{{ $colors[$value] }}" />{{ $label }}
+                            @php($count = $value === '' ? $unread : ($unreadBy->$value ?? 0))
+                            <span data-unread="{{ $value }}" title="না পড়া চ্যাট" @if(! $count) hidden @endif class="absolute top-0.5 left-1/2 ml-1.5 min-w-4.5 rounded-full px-1 text-center text-[11px] leading-4.5 font-semibold text-on-badge {{ ['' => 'bg-brand', 'messenger' => 'bg-messenger', 'instagram' => 'bg-instagram', 'whatsapp' => 'bg-whatsapp'][$value] }}">{{ $count }}</span>
                         </a>
                     @endforeach
                 </nav>
@@ -37,6 +39,11 @@
                         <button class="btn-quiet flex items-center gap-2 max-sm:size-10 max-sm:justify-center max-sm:rounded-full max-sm:border-0 max-sm:p-0" name="status" value="{{ $closing ? 'closed' : 'open' }}" title="{{ $closing ? 'চ্যাট শেষ করুন' : 'আবার খুলুন' }}">
                             <x-icon :name="$closing ? 'done' : 'inbox'" /><span class="max-sm:sr-only">{{ $closing ? 'শেষ করুন' : 'আবার খুলুন' }}</span>
                         </button>
+                    </form>
+                    <form method="post" action="{{ route('chat.update', $conversation) }}">
+                        @csrf @method('patch')
+                        @php($ordered = (bool) $conversation->ordered_at)
+                        <button class="icon-btn {{ $ordered ? 'bg-brand/15 text-brand' : '' }}" name="ordered" value="{{ $ordered ? 0 : 1 }}" aria-pressed="{{ $ordered ? 'true' : 'false' }}" aria-label="অর্ডার হয়েছে" title="{{ $ordered ? 'অর্ডার হয়েছে, বাদ দিতে চাপুন' : 'অর্ডার হয়েছে বলে চিহ্ন দিন' }}"><x-icon name="bag" /></button>
                     </form>
                     <button type="button" class="icon-btn" data-toggle="details" aria-controls="details" aria-expanded="{{ session('ok') ? 'true' : 'false' }}" aria-label="কাস্টমারের তথ্য ও নোট" title="কাস্টমারের তথ্য ও নোট"><x-icon name="info" /></button>
                 </div>

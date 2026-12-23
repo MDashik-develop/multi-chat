@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\Channel;
 use App\Models\Conversation;
+use App\Services\DemoData;
 use App\Services\Inbox;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -30,12 +31,24 @@ class DemoController extends Controller
         return redirect()->route('chat', $conversation);
     }
 
+    public function year(DemoData $demo)
+    {
+        if (DemoData::staff()->exists()) {
+            return redirect()->route('dashboard')->withErrors('Demo ডেটা আগে থেকেই আছে। নতুন করে আনতে চাইলে আগে মুছুন।');
+        }
+
+        $demo->create();
+
+        return redirect()->route('dashboard');
+    }
+
     public function destroy(Inbox $inbox)
     {
         foreach (Conversation::where('is_demo', true)->get() as $conversation) {
             $inbox->delete($conversation);
         }
+        DemoData::staff()->delete();
 
-        return redirect()->route('settings')->with('ok', 'সব demo চ্যাট মুছে ফেলা হয়েছে।');
+        return redirect()->route('settings')->with('ok', 'সব demo ডেটা মুছে ফেলা হয়েছে।');
     }
 }

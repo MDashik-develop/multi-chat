@@ -21,6 +21,13 @@
     --color-messenger: #2c63a8;
     --color-instagram: #a03c70;
     --color-whatsapp: #256f45;
+    --color-on-badge: #ffffff;
+
+    /* Chart fills. Checked for colour-blind separation; every bar also has a name. */
+    --color-chart: #08816a;
+    --color-chart-messenger: #2f6fb8;
+    --color-chart-instagram: #d4629b;
+    --color-chart-whatsapp: #1c7a48;
 }
 
 [data-theme='dark'] {
@@ -41,6 +48,11 @@
     --color-messenger: #92bbee;
     --color-instagram: #e6a0c4;
     --color-whatsapp: #8dd0a6;
+    --color-on-badge: #14231e;
+    --color-chart: #35a88a;
+    --color-chart-messenger: #5a94da;
+    --color-chart-instagram: #dc77a8;
+    --color-chart-whatsapp: #2b8f5a;
 }
 
 @layer base {

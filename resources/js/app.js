@@ -169,6 +169,11 @@ function startInbox() {
             const badge = $('#unread');
             badge.textContent = data.unread;
             badge.hidden = !data.unread;
+            document.querySelectorAll('[data-unread]').forEach((count) => {
+                const number = count.dataset.unread ? (data.unreadBy[count.dataset.unread] ?? 0) : data.unread;
+                count.textContent = number;
+                count.hidden = !number;
+            });
             document.title = data.unread ? `(${data.unread}) ${title}` : title;
             offline.hidden = true;
         } catch {

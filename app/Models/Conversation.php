@@ -22,6 +22,7 @@ class Conversation extends Model
             'is_demo' => 'boolean',
             'last_inbound_at' => 'datetime',
             'last_message_at' => 'datetime',
+            'ordered_at' => 'datetime',
         ];
     }
 

@@ -8,7 +8,7 @@ use App\Models\Conversation;
 use App\Models\User;
 use App\Services\Inbox;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 
 class InboxController extends Controller
@@ -42,6 +42,7 @@ class InboxController extends Controller
 
         return response()->json([
             'unread' => $data['unread'],
+            'unreadBy' => $data['unreadBy'],
             'list' => view('partials.list', $data)->render(),
             'thread' => $conversation ? view('partials.thread', $data)->render() : null,
             'window' => $conversation ? view('partials.window', $data)->render() : null,
@@ -86,13 +87,20 @@ class InboxController extends Controller
 
     public function update(Request $request, Conversation $conversation)
     {
-        $conversation->update($request->validate([
+        $data = $request->validate([
             'status' => ['sometimes', Rule::in(['open', 'closed'])],
             'assigned_to' => ['sometimes', 'nullable', Rule::exists('users', 'id')->where('is_active', true)],
             'note' => ['sometimes', 'nullable', 'string', 'max:5000'],
-        ]));
+            'ordered' => ['sometimes', 'boolean'],
+        ]);
 
-        return back()->with('ok', 'সেভ হয়েছে।');
+        if (isset($data['ordered'])) {
+            $data['ordered_at'] = $data['ordered'] ? now() : null;
+        }
+        $conversation->update(Arr::except($data, 'ordered'));
+
+        // The confirmation shows in the details panel, so only its own fields ask for it.
+        return isset($data['ordered']) || isset($data['status']) ? back() : back()->with('ok', 'সেভ হয়েছে।');
     }
 
     public function destroy(Conversation $conversation)
@@ -128,6 +136,10 @@ class InboxController extends Controller
             ? $conversation->messages()->with('user')->orderByDesc('sent_at')->orderByDesc('id')->limit($limit + 1)->get()
             : collect();
 
+        // Open chats with something unread, per channel. Channels without any are left out.
+        $unreadBy = Conversation::where('status', 'open')->where('unread_count', '>', 0)
+            ->groupBy('channel')->selectRaw('channel, count(*) as total')->toBase()->pluck('total', 'channel')->map(fn ($n) => (int) $n);
+
         return [
             'filters' => array_filter($filters),
             'query' => $filters,
@@ -136,8 +148,9 @@ class InboxController extends Controller
             'conversation' => $conversation?->load('assignee'),
             'messages' => $messages->take($limit)->reverse()->values(),
             'olderLimit' => $messages->count() > $limit ? $limit + self::PAGE : null,
-            'staff' => $conversation ? User::where('is_active', true)->orderBy('name')->get() : collect(),
-            'unread' => (int) DB::table('conversations')->where('status', 'open')->where('unread_count', '>', 0)->count(),
+            'staff' => $conversation ? User::where('is_active', true)->orWhere('id', $conversation->assigned_to)->orderBy('name')->get() : collect(),
+            'unread' => $unreadBy->sum(),
+            'unreadBy' => (object) $unreadBy->all(),
         ];
     }
 }

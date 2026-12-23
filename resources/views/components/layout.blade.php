@@ -35,6 +35,9 @@
     <div class="flex min-h-0 flex-1">
         <div id="scrim" class="fixed inset-0 z-30 hidden bg-black/45"></div>
         <nav id="sidebar" class="side" aria-label="মূল মেনু">
+            @can('admin')
+                <a href="{{ route('dashboard') }}" class="side-link" title="ড্যাশবোর্ড" @if(request()->routeIs('dashboard')) aria-current="page" @endif><x-icon name="dashboard" /><span class="side-text">ড্যাশবোর্ড</span></a>
+            @endcan
             @php($view = request()->routeIs('inbox', 'chat') ? (in_array(request('view'), ['mine', 'closed']) ? request('view') : 'open') : null)
             @foreach (['open' => ['inbox', 'ইনবক্স'], 'mine' => ['person', 'আমার চ্যাট'], 'closed' => ['done', 'শেষ হওয়া']] as $key => [$icon, $label])
                 <a href="{{ route('inbox', $key === 'open' ? [] : ['view' => $key]) }}" class="side-link relative" title="{{ $label }}" @if($view === $key) aria-current="page" @endif>
