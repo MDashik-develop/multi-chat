@@ -27,7 +27,7 @@ class QueueAfterResponse
         }
 
         ignore_user_abort(true);
-        set_time_limit(150);
+        set_time_limit(200);
         Artisan::call('queue:work', ['--stop-when-empty' => true, '--max-time' => 25]);
     }
 }

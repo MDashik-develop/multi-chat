@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\AiProvider;
 use App\Enums\Channel;
+use App\Models\AiApi;
 use App\Models\AiInstruction;
 use App\Models\Setting;
 use App\Services\AiAssistant;
@@ -23,6 +24,7 @@ class AiController extends Controller
             'active' => $assistant->provider(),
             'selectedChannels' => $assistant->channels(),
             'instructions' => AiInstruction::orderBy('id')->get(),
+            'apis' => AiApi::orderBy('id')->get(),
             'lastError' => Setting::get('ai_last_error'),
             // Keys never go back to the browser, only whether they exist.
             'providers' => collect(AiProvider::cases())->map(fn (AiProvider $provider): array => [
@@ -95,6 +97,7 @@ class AiController extends Controller
     {
         $data = $request->validate(['question' => 'required|string|max:1000']);
         $back = redirect()->to(route('ai').'#try')->withInput();
+        set_time_limit(180);
 
         try {
             $answer = $assistant->tryOut($data['question']);
@@ -102,7 +105,7 @@ class AiController extends Controller
             return $back->withErrors(['question' => $e->getMessage()]);
         }
 
-        return $back->with('answer', $answer->text)->with('needsPerson', $answer->needsPerson);
+        return $back->with('answer', $answer->text)->with('needsPerson', $answer->needsPerson)->with('lookups', $answer->lookups);
     }
 
     public function storeInstruction(Request $request): RedirectResponse

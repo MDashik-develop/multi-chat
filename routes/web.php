@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AiApiController;
 use App\Http\Controllers\AiController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AvatarController;
@@ -49,6 +50,13 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/ai/instructions', [AiController::class, 'storeInstruction'])->name('ai.instructions.store');
         Route::put('/ai/instructions/{instruction}', [AiController::class, 'updateInstruction'])->name('ai.instructions.update');
         Route::delete('/ai/instructions/{instruction}', [AiController::class, 'destroyInstruction'])->name('ai.instructions.destroy');
+
+        Route::get('/ai/apis/create', [AiApiController::class, 'create'])->name('ai.apis.create');
+        Route::post('/ai/apis', [AiApiController::class, 'store'])->name('ai.apis.store');
+        Route::get('/ai/apis/{api}', [AiApiController::class, 'edit'])->name('ai.apis.edit');
+        Route::put('/ai/apis/{api}', [AiApiController::class, 'update'])->name('ai.apis.update');
+        Route::delete('/ai/apis/{api}', [AiApiController::class, 'destroy'])->name('ai.apis.destroy');
+        Route::post('/ai/apis/{api}/test', [AiApiController::class, 'test'])->middleware('throttle:30,1')->name('ai.apis.test');
 
         Route::post('/demo', [DemoController::class, 'store'])->name('demo.store');
         Route::delete('/demo', [DemoController::class, 'destroy'])->name('demo.destroy');

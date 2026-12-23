@@ -53,10 +53,33 @@
                 </div>
             </section>
 
+            <section id="apis" class="{{ $panel }}">
+                <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+                    <div class="min-w-0 flex-1 basis-72">
+                        <h2 class="text-xl font-semibold">২. প্রোডাক্ট খোঁজার API</h2>
+                        <p class="text-soft">আপনার ওয়েবসাইটের API জুড়ে দিন। কাস্টমার কিছু চাইলে AI সেখান থেকে খুঁজে আসল দাম আর স্টক বলবে। API না থাকলে এই অংশ বাদ দিন।</p>
+                    </div>
+                    <a href="{{ route('ai.apis.create') }}" class="btn">+ API যোগ করুন</a>
+                </div>
+                @if ($apis->isNotEmpty())
+                    <ul class="divide-y divide-line rounded-lg border border-line">
+                        @foreach ($apis as $api)
+                            <li>
+                                <a href="{{ route('ai.apis.edit', $api) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-ground">
+                                    <x-icon name="search" class="text-brand" />
+                                    <span class="min-w-0 flex-1"><b class="block truncate">{{ $api->name }}</b><span class="block truncate text-sm text-soft">{{ $api->purpose }}</span></span>
+                                    <span class="shrink-0 rounded-full px-2 text-xs {{ $api->is_active ? 'bg-brand/15 text-brand' : 'bg-line text-soft' }}">{{ $api->is_active ? 'চালু' : 'বন্ধ' }}</span>
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </section>
+
             <form method="post" action="{{ route('ai.update') }}" class="space-y-5" autocomplete="off">
                 @csrf @method('put')
                 <section id="provider" class="{{ $panel }}">
-                    <h2 class="text-xl font-semibold">২. কোন AI দিয়ে চলবে</h2>
+                    <h2 class="text-xl font-semibold">৩. কোন AI দিয়ে চলবে</h2>
                     <p class="mb-4 text-soft">দুটোই সেভ করে রাখতে পারেন। যেটা বেছে নেবেন সেটাই উত্তর দেবে।</p>
                     <div class="grid gap-4 md:grid-cols-2">
                         @foreach ($providers as $row)
@@ -81,7 +104,7 @@
                 </section>
 
                 <section id="channels" class="{{ $panel }}">
-                    <h2 class="text-xl font-semibold">৩. কোথায় উত্তর দেবে</h2>
+                    <h2 class="text-xl font-semibold">৪. কোথায় উত্তর দেবে</h2>
                     <p class="mb-4 text-soft">যে চ্যানেলে টিক দেবেন, AI শুধু সেখানেই উত্তর দেবে।</p>
                     <div class="grid gap-2 sm:grid-cols-3">
                         @foreach (App\Enums\Channel::cases() as $channel)
@@ -100,7 +123,7 @@
             </form>
 
             <section id="try" class="{{ $panel }}">
-                <h2 class="text-xl font-semibold">৪. আগে পরীক্ষা করুন</h2>
+                <h2 class="text-xl font-semibold">৫. আগে পরীক্ষা করুন</h2>
                 <p class="mb-4 text-soft">কাস্টমারের মতো কিছু লিখুন। উত্তরটা শুধু আপনি দেখবেন, কোথাও যাবে না। আগে উপরে সেভ করে নিন।</p>
                 <form method="post" action="{{ route('ai.try') }}" class="flex gap-2">
                     @csrf
@@ -110,6 +133,7 @@
                 @if (session()->has('answer'))
                     <div role="status" class="mt-4 space-y-2 rounded-lg bg-ground p-4">
                         <p class="bubble bubble-mine w-fit whitespace-pre-wrap">{{ session('answer') ?: 'এখানে উত্তর দেওয়ার দরকার নেই, তাই AI কিছু পাঠাত না।' }}</p>
+                        @foreach (session('lookups', []) as $lookup)<p class="flex items-center gap-2 text-sm text-soft"><x-icon name="search" class="size-4" />AI খুঁজেছে: {{ $lookup }}</p>@endforeach
                         @if (session('needsPerson'))<p class="text-sm text-warn">AI নিশ্চিত নয়। আসল চ্যাটে এটা স্টাফের কাছে যেত।</p>@endif
                     </div>
                 @endif

@@ -4,6 +4,9 @@ namespace App\Services;
 
 final readonly class AiAnswer
 {
-    /** An empty text means there is nothing to send. */
-    public function __construct(public string $text, public bool $needsPerson) {}
+    /**
+     * @param  string  $text  Empty when there is nothing to send
+     * @param  list<string>  $lookups  Which APIs were asked, and for what
+     */
+    public function __construct(public string $text, public bool $needsPerson, public array $lookups = []) {}
 }

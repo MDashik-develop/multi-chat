@@ -121,6 +121,11 @@
 }
 
 /* Unlayered, so these win over the utilities above. */
+/* API query row: each value type shows only its own boxes */
+.parameter[data-type='fixed'] .for-ask,
+.parameter:not([data-type='fixed']) .for-fixed,
+.parameter:not([data-type='choice']) .for-choice { display: none; }
+
 .cursor-pointer,
 .icon-btn:not(:disabled),
 .voice-bars input {

@@ -57,7 +57,7 @@
             @can('admin')
                 <div class="space-y-1 border-t border-line pt-3">
                     @foreach (['ai' => ['ai', 'My AI'], 'settings' => ['settings', 'সেটিংস'], 'guide' => ['guide', 'গাইড'], 'team' => ['people', 'অ্যাকাউন্ট']] as $route => [$icon, $label])
-                        <a href="{{ route($route) }}" class="side-link" title="{{ $label }}" @if(request()->routeIs($route)) aria-current="page" @endif><x-icon :name="$icon" /><span class="side-text">{{ $label }}</span></a>
+                        <a href="{{ route($route) }}" class="side-link" title="{{ $label }}" @if(request()->routeIs($route, $route.'.*')) aria-current="page" @endif><x-icon :name="$icon" /><span class="side-text">{{ $label }}</span></a>
                     @endforeach
                 </div>
             @endcan

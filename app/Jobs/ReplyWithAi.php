@@ -5,7 +5,6 @@ namespace App\Jobs;
 use App\Channels\ChannelException;
 use App\Models\Conversation;
 use App\Models\Message;
-use App\Models\Setting;
 use App\Services\AiAnswer;
 use App\Services\AiAssistant;
 use App\Services\AiException;
@@ -24,7 +23,8 @@ class ReplyWithAi implements ShouldQueue
     /** A retry could answer the customer twice. */
     public int $tries = 1;
 
-    public int $timeout = 90;
+    /** Up to four AI calls with lookups in between. Must stay below the queue's retry_after. */
+    public int $timeout = 170;
 
     public bool $deleteWhenMissingModels = true;
 
@@ -47,7 +47,7 @@ class ReplyWithAi implements ShouldQueue
         try {
             $answer = $assistant->answer($conversation);
         } catch (AiException $e) {
-            Setting::put('ai_last_error', now(config('app.display_timezone'))->format('d/m/Y g:i A').': '.$e->getMessage());
+            $assistant->rememberError($e);
 
             return;
         }
