@@ -57,7 +57,14 @@
 
 @layer base {
     [hidden] { display: none !important; }
-    button, summary, select { cursor: pointer; }
+    html, body { cursor: url('/photo/mouse-icon-32.png') 27 5, auto; }
+    a, button, summary, select, label[for], [role='button'], input[type='checkbox'], input[type='radio'], input[type='submit'], input[type='button'] {
+        cursor: url('/photo/mouse-icon-32.png') 27 5, pointer;
+    }
+    input:not([type='checkbox']):not([type='radio']):not([type='submit']):not([type='button']):not([type='range']), textarea {
+        cursor: text;
+    }
+    :disabled { cursor: not-allowed; }
     :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
     ::selection { background: color-mix(in srgb, var(--color-brand) 28%, transparent); }
     * { scrollbar-width: thin; scrollbar-color: var(--color-line) transparent; }
@@ -114,6 +121,12 @@
 }
 
 /* Unlayered, so these win over the utilities above. */
+.cursor-pointer,
+.icon-btn:not(:disabled),
+.voice-bars input {
+    cursor: url('/photo/mouse-icon-32.png') 27 5, pointer;
+}
+
 @media (width >= 48rem) {
     [data-sidebar='collapsed'] .side { width: 4.25rem; }
     [data-sidebar='collapsed'] .side-text { display: none; }

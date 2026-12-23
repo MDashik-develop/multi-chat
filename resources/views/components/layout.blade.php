@@ -5,6 +5,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#fafcfa">
+    <link rel="icon" type="image/png" sizes="64x64" href="{{ asset('photo/favicon.png') }}">
+    <link rel="shortcut icon" type="image/png" href="{{ asset('photo/favicon.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('photo/ashik-logo.png') }}">
     <title>{{ $title ? $title.' - ' : '' }}{{ config('app.name') }}</title>
     <script>
         // Before the first paint, so a saved dark theme never flashes white.
@@ -22,7 +25,10 @@
 @auth
     <header class="{{ $inChat ? 'hidden md:flex' : 'flex' }} h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3">
         <button type="button" id="menu" class="icon-btn" aria-label="মেনু" title="মেনু" aria-controls="sidebar"><x-icon name="menu" /></button>
-        <a href="{{ route('inbox') }}" class="text-lg font-semibold text-brand">{{ config('app.name') }}</a>
+        <a href="{{ route('inbox') }}" class="flex items-center gap-2 text-lg font-semibold text-brand">
+            <img src="{{ asset('photo/ashik-logo.png') }}" alt="{{ config('app.name') }}" width="32" height="32" class="size-8 shrink-0 rounded-full object-cover ring-1 ring-line">
+            <span>{{ config('app.name') }}</span>
+        </a>
         <span class="ml-auto hidden max-w-48 truncate text-sm text-soft sm:block">{{ auth()->user()->name }}</span>
         <button type="button" id="theme" class="icon-btn ml-auto sm:ml-0" aria-label="ডার্ক মোড" title="ডার্ক বা লাইট মোড">
             <x-icon name="moon" class="dark:hidden" /><x-icon name="sun" class="hidden dark:block" />

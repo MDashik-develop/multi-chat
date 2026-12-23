@@ -1,6 +1,9 @@
 <x-layout title="লগইন">
     <main class="m-auto w-full max-w-sm p-6">
-        <h1 class="text-3xl font-semibold text-brand">{{ config('app.name') }}</h1>
+        <div class="flex items-center gap-3">
+            <img src="{{ asset('photo/ashik-logo.png') }}" alt="{{ config('app.name') }}" width="44" height="44" class="size-11 shrink-0 rounded-full object-cover ring-1 ring-line">
+            <h1 class="text-3xl font-semibold text-brand">{{ config('app.name') }}</h1>
+        </div>
         <p class="mt-1 mb-6 text-soft">Messenger, Instagram আর WhatsApp এক ইনবক্সে।</p>
         <form method="post" action="{{ route('login') }}" class="space-y-4">
             @csrf
