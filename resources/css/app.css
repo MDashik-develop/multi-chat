@@ -40,4 +40,10 @@
     .legal ul { @apply list-disc space-y-1 pl-6; }
     .legal ol { @apply list-decimal space-y-1 pl-6; }
     .legal a { @apply text-brand underline; }
+    .fix > summary svg { transition: rotate 150ms; }
+    .fix[open] > summary svg { rotate: 180deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fix > summary svg { transition: none; }
 }

@@ -48,8 +48,8 @@ class SettingFields
                 'doc' => 'https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/send-messages',
                 'docLabel' => 'WhatsApp ডকুমেন্টেশন',
                 'fields' => [
-                    'whatsapp_phone_number_id' => ['label' => 'Phone Number ID', 'secret' => false, 'rules' => ['regex:/^\d+$/'], 'help' => 'আপনার আসল নম্বরের ID, +1 555 টেস্ট নম্বরের নয়। এটা ফোন নম্বর না, আলাদা একটা সংখ্যা।'],
-                    'whatsapp_business_account_id' => ['label' => 'Messaging account ID', 'secret' => false, 'rules' => ['regex:/^\d+$/'], 'help' => 'যে অ্যাকাউন্টে নম্বরটা আছে তার ID। আগে এর নাম ছিল WhatsApp Business Account ID।'],
+                    'whatsapp_phone_number_id' => ['label' => 'Phone Number ID', 'secret' => false, 'rules' => ['regex:/^\d+$/'], 'help' => 'এটা ফোন নম্বর না। Meta-তে Step 2. Production setup > Send message > Code ট্যাবে /messages-এর আগের লম্বা সংখ্যাটা।'],
+                    'whatsapp_business_account_id' => ['label' => 'Messaging account ID', 'secret' => false, 'rules' => ['regex:/^\d+$/'], 'help' => 'Business Settings > Messaging accounts-এ নিজের অ্যাকাউন্টের ID, Test Messaging Account-এর নয়। আগে এর নাম ছিল WhatsApp Business Account ID।'],
                     'whatsapp_token' => ['label' => 'Access Token', 'secret' => true, 'help' => 'Step 2. Production setup পেজের স্থায়ী token দিন। Step 1. Try it out-এর token কয়েক ঘণ্টাতেই শেষ হয়ে যায়। Permission: whatsapp_business_messaging, whatsapp_business_management।'],
                 ],
             ],
