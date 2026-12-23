@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use App\Services\DemoData;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
@@ -12,7 +11,7 @@ class TeamController extends Controller
 {
     public function index()
     {
-        return view('team', ['users' => User::whereNotIn('id', DemoData::staff()->select('id'))->orderByDesc('is_active')->orderBy('name')->get()]);
+        return view('team', ['users' => User::orderByDesc('is_active')->orderBy('name')->get()]);
     }
 
     public function store(Request $request)

@@ -2,18 +2,15 @@
 <x-layout title="ড্যাশবোর্ড">
     <main class="relative min-h-0 flex-1 overflow-y-auto">
         <div class="space-y-4 p-3 pb-12 sm:p-6">
-            <h1 class="text-2xl font-semibold">ড্যাশবোর্ড</h1>
+            <div class="flex flex-wrap items-center gap-3">
+                <h1 class="text-2xl font-semibold">ড্যাশবোর্ড</h1>
+                @if ($isDemo)<span class="rounded-full bg-warn-soft px-3 py-0.5 text-sm text-warn">Demo তথ্য</span>@endif
+                <form method="post" action="{{ route('dashboard.update') }}" class="ml-auto">
+                    @csrf @method('patch')
+                    <button class="btn-quiet text-sm" name="demo" value="{{ $isDemo ? 0 : 1 }}">{{ $isDemo ? 'আসল তথ্য দেখান' : 'Demo তথ্য দেখান' }}</button>
+                </form>
+            </div>
             <x-flash />
-            @if ($demoCount)
-                <div class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-warn-soft px-4 py-2.5 text-sm text-warn">
-                    <p class="min-w-0 flex-1">এই হিসাবে {{ number_format($demoCount) }}টা demo চ্যাটও আছে, তাই সংখ্যাগুলো আসল নয়।</p>
-                    <form method="post" action="{{ route('demo.destroy') }}" data-confirm="সব demo চ্যাট ও demo স্টাফ মুছে যাবে। আসল চ্যাট থাকবে। মুছবেন?">
-                        @csrf @method('delete')
-                        <button class="font-semibold underline">Demo ডেটা মুছুন</button>
-                    </form>
-                </div>
-            @endif
-
             <dl class="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
                 @foreach ([
                     ['all', 'মোট মেসেজ', $totals['messages'], number_format($totals['customers']).' জন কাস্টমার'],
@@ -158,7 +155,7 @@
                             <li class="flex items-center gap-3">
                                 <x-avatar :conversation="$order" />
                                 <span class="min-w-0 flex-1 truncate">
-                                    @if ($order->status === App\Models\Conversation::SAMPLE) {{ $order->displayName() }} @else <a class="hover:underline" href="{{ route('chat', $order) }}">{{ $order->displayName() }}</a> @endif
+                                    @if (! $order->exists) {{ $order->displayName() }} @else <a class="hover:underline" href="{{ route('chat', $order) }}">{{ $order->displayName() }}</a> @endif
                                     <span class="sr-only">{{ $order->channel->label() }}</span>
                                 </span>
                                 <time class="shrink-0 text-xs text-soft">{{ App\Support\BanglaDate::short($order->ordered_at) }}</time>

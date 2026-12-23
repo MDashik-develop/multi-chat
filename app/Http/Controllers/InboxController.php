@@ -120,7 +120,7 @@ class InboxController extends Controller
         $limit = min(max($request->integer('limit', self::PAGE), self::PAGE), 1000);
         $listLimit = min(max($request->integer('more', self::PAGE), self::PAGE), 1000);
 
-        $conversations = Conversation::with('assignee')->where('status', '!=', Conversation::SAMPLE)
+        $conversations = Conversation::with('assignee')
             ->when($filters['channel'], fn ($query, $channel) => $query->where('channel', $channel))
             ->when($filters['q'] === '', fn ($query) => $query->where('status', $filters['view'] === 'closed' ? 'closed' : 'open'))
             ->when($filters['view'] === 'mine', fn ($query) => $query->where('assigned_to', $request->user()->id))

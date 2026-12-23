@@ -3,9 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Conversation;
-use App\Models\Message;
 use App\Models\User;
 use App\Services\Dashboard;
+use App\Services\DemoDashboard;
 use App\Support\BanglaDate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -70,38 +70,51 @@ class DashboardTest extends TestCase
         }
     }
 
-    public function test_page_is_for_admins_and_works_empty(): void
+    public function test_only_admins_can_open_the_dashboard_or_change_what_it_shows(): void
     {
-        $this->actingAs(User::factory()->create())->get('/dashboard')->assertForbidden();
-        $this->actingAs(User::factory()->admin()->create())->get('/dashboard')->assertOk()->assertSee('মোট মেসেজ');
+        $this->actingAs(User::factory()->create());
+
+        $this->get('/dashboard')->assertForbidden();
+        $this->patch('/dashboard', ['demo' => 0])->assertForbidden();
     }
 
-    public function test_demo_year_can_be_added_once_and_removed_without_touching_real_data(): void
+    public function test_demo_numbers_show_until_an_admin_switches_to_real_ones(): void
     {
-        $this->actingAs($admin = User::factory()->admin()->create());
-        $real = $this->chat('whatsapp', [now()]);
+        $this->actingAs(User::factory()->admin()->create());
+        $this->chat('whatsapp', [now()]);
 
-        $this->post('/demo/year')->assertRedirect('/dashboard');
-        $count = Conversation::count();
-        $this->assertGreaterThan(100, $count);
-        $this->assertSame(0, Message::where('sent_at', '>', now()->addSecond())->count());
-        $this->assertSame(12, app(Dashboard::class)->months()->where('total', '>', 0)->count());
-        $this->assertCount(10, app(Dashboard::class)->topStaff());
-        $this->assertSame(0, User::where('email', 'like', '%@demo.invalid')->where('is_active', true)->count());
-        $this->get('/dashboard')->assertOk()->assertSee('demo চ্যাটও আছে');
-        $this->assertSame([$real->id], $this->get('/')->assertOk()->viewData('conversations')->modelKeys());
-        $this->assertCount(0, $this->get('/?view=closed')->viewData('conversations'));
-        $sample = Conversation::firstWhere('status', Conversation::SAMPLE);
-        $this->assertCount(0, $this->get('/?q='.urlencode($sample->name))->viewData('conversations'));
-        $this->getJson('/poll')->assertJson(['unread' => 0]);
-        $this->get('/team')->assertOk()->assertDontSee('demo.invalid');
-        $this->assertGreaterThan(0, app(Dashboard::class)->totals()['unseen']);
-        $this->post('/demo/year')->assertSessionHasErrors();
-        $this->assertSame($count, Conversation::count());
+        $this->assertGreaterThan(1000, $this->get('/dashboard')->assertOk()->assertSee('Demo তথ্য')->viewData('totals')['messages']);
 
-        $this->delete('/demo');
-        $this->assertTrue($real->is(Conversation::sole()));
-        $this->assertTrue($admin->is(User::sole()));
+        $this->patch('/dashboard', ['demo' => 0])->assertRedirect('/dashboard');
+        $this->assertSame(1, $this->get('/dashboard')->assertOk()->viewData('totals')['messages']);
+
+        $this->patch('/dashboard', ['demo' => 1]);
+        $this->assertGreaterThan(1000, $this->get('/dashboard')->viewData('totals')['messages']);
+    }
+
+    public function test_real_dashboard_works_without_any_messages(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $this->patch('/dashboard', ['demo' => 0]);
+
+        $this->get('/dashboard')->assertOk()->assertSee('এখনো কোনো অর্ডার নেই');
+    }
+
+    public function test_demo_numbers_agree_with_each_other_and_store_nothing(): void
+    {
+        $demo = app(DemoDashboard::class);
+        $totals = $demo->totals();
+        $received = $demo->months()->sum('received');
+
+        $this->assertSame($totals['messages'], $demo->months()->sum('total'));
+        $this->assertSame($totals['messages'], $demo->channels()->sum('messages'));
+        $this->assertSame($totals['customers'], $demo->channels()->sum('customers'));
+        $this->assertSame($totals['orders'], $demo->channels()->sum('orders'));
+        $this->assertSame($received, $demo->busyTimes()->pluck('slots')->flatten()->sum());
+        $this->assertLessThanOrEqual($totals['messages'], $demo->topStaff()->sum('messages'));
+        $this->assertCount(10, $demo->topStaff());
+        $this->assertCount(8, $demo->recentOrders());
+        $this->assertDatabaseEmpty('conversations');
     }
 
     public function test_order_mark_and_unread_per_channel(): void

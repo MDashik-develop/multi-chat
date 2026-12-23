@@ -30,7 +30,8 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/media/{message}', [MediaController::class, 'show'])->name('media');
 
     Route::middleware('can:admin')->group(function () {
-        Route::get('/dashboard', DashboardController::class)->name('dashboard');
+        Route::get('/dashboard', [DashboardController::class, 'show'])->name('dashboard');
+        Route::patch('/dashboard', [DashboardController::class, 'update'])->name('dashboard.update');
         Route::delete('/chat/{conversation}', [InboxController::class, 'destroy'])->name('chat.destroy');
         Route::get('/settings', [SettingsController::class, 'edit'])->name('settings');
         Route::get('/guide', [SettingsController::class, 'guide'])->name('guide');
@@ -40,7 +41,6 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/settings/whatsapp/register', [SettingsController::class, 'registerNumber'])->name('settings.register');
 
         Route::post('/demo', [DemoController::class, 'store'])->name('demo.store');
-        Route::post('/demo/year', [DemoController::class, 'year'])->name('demo.year');
         Route::delete('/demo', [DemoController::class, 'destroy'])->name('demo.destroy');
 
         Route::get('/team', [TeamController::class, 'index'])->name('team');

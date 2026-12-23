@@ -78,12 +78,8 @@
                     <label class="sm:col-span-2">মেসেজ<input class="field mt-1" name="body" maxlength="1000" required></label>
                     <div><button class="btn">Demo মেসেজ আনুন</button></div>
                 </form>
-                <form method="post" action="{{ route('demo.year') }}" class="mt-4 border-t border-line pt-4" data-confirm="Dashboard-এর হিসাবে ১৫০টার মতো বানানো চ্যাট আর ১০ জন বানানো স্টাফ যোগ হবে। ইনবক্সে এগুলো দেখাবে না, পরে একবারে মোছা যাবে। আনবেন?">
-                    @csrf
-                    <button class="btn-quiet">Dashboard-এর জন্য এক বছরের demo ডেটা আনুন</button>
-                </form>
                 @if ($demoCount)
-                    <form method="post" action="{{ route('demo.destroy') }}" class="mt-4" data-confirm="{{ $demoCount }}টি demo চ্যাট ও demo স্টাফ মুছে যাবে। আসল চ্যাট থাকবে। মুছবেন?">
+                    <form method="post" action="{{ route('demo.destroy') }}" class="mt-4" data-confirm="{{ $demoCount }}টি demo চ্যাট মুছে যাবে। আসল চ্যাট থাকবে। মুছবেন?">
                         @csrf @method('delete')
                         <button class="btn-quiet">{{ $demoCount }}টি demo চ্যাট মুছুন</button>
                     </form>

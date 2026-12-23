@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 /** Numbers for the dashboard. Days and months follow the display timezone. */
 class Dashboard
 {
-    private function now(): Carbon
+    protected function now(): Carbon
     {
         return now(config('app.display_timezone'));
     }
