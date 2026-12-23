@@ -8,6 +8,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasTable('ai_apis')) {
+            return;
+        }
+
         Schema::create('ai_apis', function (Blueprint $table) {
             $table->id();
             $table->string('name', 100);

@@ -8,10 +8,17 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('conversations', function (Blueprint $table) {
-            $table->string('avatar_path')->nullable()->after('username');
-            $table->dateTime('profile_checked_at')->nullable()->after('avatar_path');
-        });
+        if (! Schema::hasColumn('conversations', 'avatar_path')) {
+            Schema::table('conversations', function (Blueprint $table) {
+                $table->string('avatar_path')->nullable()->after('username');
+            });
+        }
+
+        if (! Schema::hasColumn('conversations', 'profile_checked_at')) {
+            Schema::table('conversations', function (Blueprint $table) {
+                $table->dateTime('profile_checked_at')->nullable()->after('avatar_path');
+            });
+        }
     }
 
     public function down(): void

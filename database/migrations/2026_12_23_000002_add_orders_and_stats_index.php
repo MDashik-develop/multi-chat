@@ -8,12 +8,17 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('conversations', function (Blueprint $table) {
-            $table->dateTime('ordered_at')->nullable()->after('status')->index();
-        });
-        Schema::table('messages', function (Blueprint $table) {
-            $table->index('sent_at');
-        });
+        if (! Schema::hasColumn('conversations', 'ordered_at')) {
+            Schema::table('conversations', function (Blueprint $table) {
+                $table->dateTime('ordered_at')->nullable()->after('status')->index();
+            });
+        }
+
+        if (! Schema::hasIndex('messages', ['sent_at'])) {
+            Schema::table('messages', function (Blueprint $table) {
+                $table->index('sent_at');
+            });
+        }
     }
 
     public function down(): void
