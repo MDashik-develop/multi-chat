@@ -1,6 +1,6 @@
 @php($card = 'scroll-mt-4 rounded-lg border border-line bg-surface p-5 sm:p-6')
 <x-layout title="গাইড">
-    <main class="min-h-0 flex-1 overflow-y-auto">
+    <main class="relative min-h-0 flex-1 overflow-y-auto">
         <div class="mx-auto max-w-3xl space-y-6 p-4 pb-16 sm:p-6">
             <header>
                 <h1 class="text-3xl font-semibold">চ্যানেল কানেক্ট করার গাইড</h1>

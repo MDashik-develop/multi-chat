@@ -5,7 +5,7 @@
     @php($at = $message->sent_at->timezone($tz))
     @if ($day !== $at->toDateString())
         @php($day = $at->toDateString())
-        <p class="py-1 text-center text-xs text-soft">{{ $at->isToday() ? 'আজ' : $at->format('d/m/Y') }}</p>
+        <p class="py-1 text-center text-xs text-soft">{{ App\Support\BanglaDate::full($message->sent_at) }}</p>
     @endif
     @php($out = $message->direction === 'out')
     <article class="flex flex-col gap-1 {{ $out ? 'items-end' : 'items-start' }}">

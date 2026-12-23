@@ -1,5 +1,5 @@
 <x-layout title="অ্যাকাউন্ট">
-    <main class="min-h-0 flex-1 overflow-y-auto">
+    <main class="relative min-h-0 flex-1 overflow-y-auto">
         <div class="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
             <h1 class="text-2xl font-semibold">অ্যাকাউন্ট</h1>
             <x-flash />

@@ -6,7 +6,9 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
 use App\Services\Dashboard;
+use App\Support\BanglaDate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
@@ -28,13 +30,17 @@ class DashboardTest extends TestCase
         $this->travelTo('2026-12-23 20:00:00'); // 02:00 on the 24th in Dhaka
         $user = User::factory()->create(['name' => 'আশা']);
         // 17:30 is still the 23rd in Dhaka, 18:30 is already the 24th.
-        $this->chat('whatsapp', ['2026-12-23 17:30:00', '2026-12-23 18:30:00'], ['assigned_to' => $user->id, 'ordered_at' => now(), 'unread_count' => 3]);
+        $this->chat('whatsapp', ['2026-12-23 17:30:00', '2026-12-23 18:30:00'], ['assigned_to' => $user->id, 'ordered_at' => now(), 'unread_count' => 3, 'last_inbound_at' => now()]);
         // 30 November 18:30 UTC is 1 December in Dhaka.
         $this->chat('messenger', ['2026-11-30 17:30:00', '2026-11-30 18:30:00', '2025-01-01 00:00:00']);
 
         $dashboard = app(Dashboard::class);
         $totals = $dashboard->totals();
         $this->assertSame([5, 3, 1, 1, 0, 1, 50.0], [$totals['messages'], $totals['unseen'], $totals['unseenChats'], $totals['today'], $totals['todayReceived'], $totals['orders'], $totals['orderRate']]);
+
+        $this->assertSame([1, 1], [$totals['newCustomers'], $totals['waiting']]);
+        // 23 December 2026 is a Wednesday, 30 November a Monday.
+        $this->assertSame(['সোম' => 1, 'বুধ' => 1], $dashboard->weekdays()->where('total', '>', 0)->pluck('total', 'label')->all());
 
         $months = $dashboard->months();
         $this->assertCount(12, $months);
@@ -43,6 +49,16 @@ class DashboardTest extends TestCase
         $channels = $dashboard->channels()->keyBy(fn ($row) => $row['channel']->value);
         $this->assertSame([3, 2, 0], [$channels['messenger']['messages'], $channels['whatsapp']['messages'], $channels['instagram']['messages']]);
         $this->assertSame([['name' => 'আশা', 'messages' => 2, 'chats' => 1]], $dashboard->topStaff()->all());
+    }
+
+    public function test_dates_are_written_in_the_display_timezone(): void
+    {
+        $this->travelTo('2026-12-23 20:00:00');
+        $this->assertSame('1:30 AM', BanglaDate::short(Carbon::parse('2026-12-23 19:30:00')));
+        $this->assertSame('গতকাল', BanglaDate::short(Carbon::parse('2026-12-23 17:30:00')));
+        $this->assertSame('5 মার্চ', BanglaDate::short(Carbon::parse('2026-03-05 10:00:00')));
+        $this->assertSame('28 মে 2018', BanglaDate::short(Carbon::parse('2018-05-28 10:00:00')));
+        $this->assertSame('আজ, 24 ডিসেম্বর 2026', BanglaDate::full(Carbon::parse('2026-12-23 19:30:00')));
     }
 
     public function test_axis_maximum_is_round_and_never_too_small(): void
@@ -71,7 +87,13 @@ class DashboardTest extends TestCase
         $this->assertCount(10, app(Dashboard::class)->topStaff());
         $this->assertSame(0, User::where('email', 'like', '%@demo.invalid')->where('is_active', true)->count());
         $this->get('/dashboard')->assertOk()->assertSee('demo চ্যাটও আছে');
-        $this->get('/')->assertOk();
+        $this->assertSame([$real->id], $this->get('/')->assertOk()->viewData('conversations')->modelKeys());
+        $this->assertCount(0, $this->get('/?view=closed')->viewData('conversations'));
+        $sample = Conversation::firstWhere('status', Conversation::SAMPLE);
+        $this->assertCount(0, $this->get('/?q='.urlencode($sample->name))->viewData('conversations'));
+        $this->getJson('/poll')->assertJson(['unread' => 0]);
+        $this->get('/team')->assertOk()->assertDontSee('demo.invalid');
+        $this->assertGreaterThan(0, app(Dashboard::class)->totals()['unseen']);
         $this->post('/demo/year')->assertSessionHasErrors();
         $this->assertSame($count, Conversation::count());
 

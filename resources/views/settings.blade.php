@@ -1,5 +1,5 @@
 <x-layout title="সেটিংস">
-    <main class="min-h-0 flex-1 overflow-y-auto">
+    <main class="relative min-h-0 flex-1 overflow-y-auto">
         <div class="mx-auto max-w-3xl space-y-6 p-4 pb-16 sm:p-6">
             <h1 class="text-2xl font-semibold">সেটিংস</h1>
             <p class="rounded-lg bg-brand/10 px-4 py-3">প্রথমবার কানেক্ট করছেন? <a class="font-semibold text-brand underline" href="{{ route('guide') }}">ধাপে ধাপে গাইড দেখুন</a></p>
@@ -78,7 +78,7 @@
                     <label class="sm:col-span-2">মেসেজ<input class="field mt-1" name="body" maxlength="1000" required></label>
                     <div><button class="btn">Demo মেসেজ আনুন</button></div>
                 </form>
-                <form method="post" action="{{ route('demo.year') }}" class="mt-4 border-t border-line pt-4" data-confirm="১৫০টার মতো বানানো চ্যাট আর ১০ জন বানানো স্টাফ যোগ হবে। আসল চ্যাট বদলাবে না, আর পরে সব একবারে মোছা যাবে। আনবেন?">
+                <form method="post" action="{{ route('demo.year') }}" class="mt-4 border-t border-line pt-4" data-confirm="Dashboard-এর হিসাবে ১৫০টার মতো বানানো চ্যাট আর ১০ জন বানানো স্টাফ যোগ হবে। ইনবক্সে এগুলো দেখাবে না, পরে একবারে মোছা যাবে। আনবেন?">
                     @csrf
                     <button class="btn-quiet">Dashboard-এর জন্য এক বছরের demo ডেটা আনুন</button>
                 </form>

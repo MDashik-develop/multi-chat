@@ -1,7 +1,7 @@
 @php($panel = 'rounded-xl border border-line bg-surface p-4 sm:p-5')
 <x-layout title="ড্যাশবোর্ড">
-    <main class="min-h-0 flex-1 overflow-y-auto">
-        <div class="mx-auto max-w-6xl space-y-4 p-3 pb-12 sm:p-6">
+    <main class="relative min-h-0 flex-1 overflow-y-auto">
+        <div class="space-y-4 p-3 pb-12 sm:p-6">
             <h1 class="text-2xl font-semibold">ড্যাশবোর্ড</h1>
             <x-flash />
             @if ($demoCount)
@@ -14,11 +14,13 @@
                 </div>
             @endif
 
-            <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <dl class="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
                 @foreach ([
                     ['all', 'মোট মেসেজ', $totals['messages'], number_format($totals['customers']).' জন কাস্টমার'],
                     ['unseen', 'না দেখা', $totals['unseen'], number_format($totals['unseenChats']).'টা চ্যাটে'],
                     ['today', 'আজকের মেসেজ', $totals['today'], number_format($totals['todayReceived']).'টা এসেছে, '.number_format($totals['today'] - $totals['todayReceived']).'টা গেছে'],
+                    ['pending', 'রিপ্লাই বাকি', $totals['waiting'], 'গত ২৪ ঘণ্টার মধ্যে লিখেছেন'],
+                    ['person', 'নতুন কাস্টমার', $totals['newCustomers'], 'এই মাসে'],
                     ['bag', 'মোট অর্ডার', $totals['orders'], 'কাস্টমারের '.$totals['orderRate'].'%'],
                 ] as [$icon, $label, $value, $note])
                     <div class="{{ $panel }}">
@@ -29,7 +31,22 @@
                 @endforeach
             </dl>
 
-            <section class="{{ $panel }}" aria-labelledby="by-month">
+            <div class="grid gap-4 xl:grid-cols-3">
+            <section class="{{ $panel }} flex flex-col" aria-labelledby="by-weekday">
+                <h2 id="by-weekday" class="text-lg font-semibold">কোন বারে বেশি মেসেজ আসে</h2>
+                <p class="text-sm text-soft">কাস্টমারের পাঠানো, শেষ ১২ মাস</p>
+                <ul class="mt-6 flex h-64 flex-1 border-b border-line">
+                    @foreach ($weekdays as $day)
+                        <li class="flex flex-1 flex-col items-center justify-end" title="{{ $day['label'] }}: {{ $day['total'] }}টা মেসেজ">
+                            <span class="mb-1 text-xs font-semibold tabular-nums"><span class="sr-only">{{ $day['label'] }}: </span>{{ number_format($day['total']) }}</span>
+                            <span class="w-3/5 max-w-6 rounded-t bg-chart" style="height: {{ round($day['total'] / $weekdayMax * 85, 2) }}%"></span>
+                        </li>
+                    @endforeach
+                </ul>
+                <div class="mt-2 flex text-xs text-soft" aria-hidden="true">@foreach ($weekdays as $day)<span class="flex-1 text-center">{{ $day['label'] }}</span>@endforeach</div>
+            </section>
+
+            <section class="{{ $panel }} xl:col-span-2" aria-labelledby="by-month">
                 <h2 id="by-month" class="text-lg font-semibold">মাসে কত মেসেজ</h2>
                 <p class="text-sm text-soft">আসা ও পাঠানো মিলিয়ে, শেষ ১২ মাস</p>
                 <div class="mt-6 flex">
@@ -73,8 +90,9 @@
                     </table>
                 </details>
             </section>
+            </div>
 
-            <div class="grid items-start gap-4 lg:grid-cols-2">
+            <div class="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[5fr_4fr_3fr]">
                 <section class="{{ $panel }}" aria-labelledby="by-channel">
                     <h2 id="by-channel" class="text-lg font-semibold">কোন সোশ্যাল মিডিয়া কেমন করছে</h2>
                     <p class="text-sm text-soft">মেসেজের সংখ্যা, আর কতজন অর্ডার করেছেন</p>
@@ -103,6 +121,25 @@
                             <li class="text-soft">এখনো কোনো চ্যাটের দায়িত্ব কাউকে দেওয়া হয়নি। চ্যাট খুলে ⓘ চাপুন, তারপর “দায়িত্বে” থেকে একজনকে বেছে নিন।</li>
                         @endforelse
                     </ol>
+                </section>
+
+                <section class="{{ $panel }} lg:max-2xl:col-span-2" aria-labelledby="orders">
+                    <h2 id="orders" class="text-lg font-semibold">সাম্প্রতিক অর্ডার</h2>
+                    <p class="text-sm text-soft">যেসব চ্যাটে অর্ডারের চিহ্ন দেওয়া</p>
+                    <ul class="mt-4 space-y-3">
+                        @forelse ($orders as $order)
+                            <li class="flex items-center gap-3">
+                                <x-avatar :conversation="$order" />
+                                <span class="min-w-0 flex-1 truncate">
+                                    @if ($order->status === App\Models\Conversation::SAMPLE) {{ $order->displayName() }} @else <a class="hover:underline" href="{{ route('chat', $order) }}">{{ $order->displayName() }}</a> @endif
+                                    <span class="sr-only">{{ $order->channel->label() }}</span>
+                                </span>
+                                <time class="shrink-0 text-xs text-soft">{{ App\Support\BanglaDate::short($order->ordered_at) }}</time>
+                            </li>
+                        @empty
+                            <li class="text-soft">এখনো কোনো অর্ডার নেই। কেউ অর্ডার করলে তার চ্যাটের উপরে ব্যাগ আইকনে চাপুন।</li>
+                        @endforelse
+                    </ul>
                 </section>
             </div>
         </div>

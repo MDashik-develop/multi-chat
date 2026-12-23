@@ -47,13 +47,19 @@
                     @endif
                 </a>
             @endforeach
+            <div class="mt-auto space-y-1">
             @can('admin')
-                <div class="mt-auto space-y-1 border-t border-line pt-3">
+                <div class="space-y-1 border-t border-line pt-3">
                     @foreach (['settings' => ['settings', 'সেটিংস'], 'guide' => ['guide', 'গাইড'], 'team' => ['people', 'অ্যাকাউন্ট']] as $route => [$icon, $label])
                         <a href="{{ route($route) }}" class="side-link" title="{{ $label }}" @if(request()->routeIs($route)) aria-current="page" @endif><x-icon :name="$icon" /><span class="side-text">{{ $label }}</span></a>
                     @endforeach
                 </div>
             @endcan
+                <footer class="side-text border-t border-line px-3 pt-3 text-xs leading-relaxed text-soft">
+                    <p>&copy; {{ now()->year }} {{ config('app.name') }}</p>
+                    <p>Development by <a class="font-semibold text-brand hover:underline" href="http://ashikdev.top/" target="_blank" rel="noopener">Md Ashik</a></p>
+                </footer>
+            </div>
         </nav>
         <div class="flex min-w-0 flex-1 flex-col">{{ $slot }}</div>
     </div>

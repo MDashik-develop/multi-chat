@@ -1,13 +1,11 @@
-@php($tz = config('app.display_timezone'))
 @forelse ($conversations as $item)
-    @php($at = $item->last_message_at?->timezone($tz))
     <a href="{{ route('chat', [$item, ...$filters]) }}" @if($conversation?->is($item)) aria-current="true" @endif
        class="flex items-center gap-3 rounded-xl px-2.5 py-2.5 hover:bg-ground aria-[current]:bg-brand/12">
         <x-avatar :conversation="$item" />
         <span class="min-w-0 flex-1">
             <span class="flex items-baseline gap-2">
                 <span class="truncate {{ $item->unread_count ? 'font-semibold' : '' }}">{{ $item->displayName() }}</span>
-                <time class="ml-auto shrink-0 text-xs text-soft">{{ $at?->format($at->isToday() ? 'g:i A' : 'd/m/y') }}</time>
+                <time class="ml-auto shrink-0 text-xs text-soft">{{ $item->last_message_at ? App\Support\BanglaDate::short($item->last_message_at) : '' }}</time>
             </span>
             <span class="flex items-center gap-2">
                 <span class="truncate text-sm {{ $item->unread_count ? 'text-ink' : 'text-soft' }}">{{ $item->preview }}</span>

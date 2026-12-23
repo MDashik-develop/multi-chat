@@ -6,6 +6,7 @@ use App\Enums\Channel;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
+use App\Support\BanglaDate;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -13,8 +14,6 @@ use Illuminate\Support\Facades\DB;
 /** Numbers for the dashboard. Days and months follow the display timezone. */
 class Dashboard
 {
-    private const MONTHS = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'];
-
     private function now(): Carbon
     {
         return now(config('app.display_timezone'));
@@ -27,7 +26,13 @@ class Dashboard
         $chats = Conversation::selectRaw('count(*) as total, count(ordered_at) as ordered, coalesce(sum(unread_count), 0) as unseen, coalesce(sum(unread_count > 0), 0) as unseen_chats')
             ->toBase()->first();
 
+        $firstMessages = Message::selectRaw('min(sent_at) as first_at')->groupBy('conversation_id');
+
         return [
+            'newCustomers' => DB::query()->fromSub($firstMessages, 'firsts')->where('first_at', '>=', $this->now()->startOfMonth()->utc())->count(),
+            // Still answerable, and the customer wrote last.
+            'waiting' => Conversation::where('status', '!=', 'closed')->where('last_inbound_at', '>', now()->subHours(Conversation::WINDOW_HOURS))
+                ->whereColumn('last_inbound_at', '>=', 'last_message_at')->count(),
             'messages' => Message::count(),
             'customers' => (int) $chats->total,
             'unseen' => (int) $chats->unseen,
@@ -52,13 +57,30 @@ class Dashboard
             $row = $rows->get($month->format('Y-m'));
 
             return [
-                'label' => self::MONTHS[$month->month - 1],
+                'label' => BanglaDate::SHORT_MONTHS[$month->month - 1],
                 'year' => $month->format('Y'),
                 'total' => (int) ($row->total ?? 0),
                 'received' => (int) ($row->received ?? 0),
                 'sent' => (int) (($row->total ?? 0) - ($row->received ?? 0)),
             ];
         });
+    }
+
+    /** Messages from customers by day of the week over the last twelve months, Saturday first. */
+    public function weekdays(): Collection
+    {
+        $rows = Message::where('direction', 'in')->where('sent_at', '>=', $this->now()->startOfMonth()->subMonths(11)->utc())
+            ->selectRaw("dayofweek(convert_tz(sent_at, '+00:00', ?)) as day, count(*) as total", [$this->now()->format('P')])
+            ->groupBy('day')->toBase()->pluck('total', 'day');
+
+        // MySQL counts from Sunday = 1 to Saturday = 7.
+        return collect([7 => 'শনি', 1 => 'রবি', 2 => 'সোম', 3 => 'মঙ্গল', 4 => 'বুধ', 5 => 'বৃহঃ', 6 => 'শুক্র'])
+            ->map(fn (string $label, int $day) => ['label' => $label, 'total' => (int) ($rows[$day] ?? 0)])->values();
+    }
+
+    public function recentOrders(int $limit = 8): Collection
+    {
+        return Conversation::whereNotNull('ordered_at')->orderByDesc('ordered_at')->limit($limit)->get();
     }
 
     public function channels(): Collection

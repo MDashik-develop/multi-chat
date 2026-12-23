@@ -21,7 +21,7 @@
                     @endforeach
                 </nav>
             </div>
-            <div id="list" class="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">@include('partials.list')</div>
+            <div id="list" class="relative min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">@include('partials.list')</div>
         </section>
 
         @if ($conversation)
@@ -48,7 +48,7 @@
                     <button type="button" class="icon-btn" data-toggle="details" aria-controls="details" aria-expanded="{{ session('ok') ? 'true' : 'false' }}" aria-label="কাস্টমারের তথ্য ও নোট" title="কাস্টমারের তথ্য ও নোট"><x-icon name="info" /></button>
                 </div>
 
-                <div id="scroller" class="min-h-0 flex-1 overflow-y-auto px-3 py-4 md:px-6">
+                <div id="scroller" class="relative min-h-0 flex-1 overflow-y-auto px-3 py-4 md:px-6">
                     @if ($olderLimit)
                         <a class="mb-4 block text-center text-sm text-brand underline" href="{{ route('chat', [$conversation, ...$filters, 'limit' => $olderLimit]) }}">আগের মেসেজ দেখুন</a>
                     @endif

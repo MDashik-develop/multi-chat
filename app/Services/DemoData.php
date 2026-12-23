@@ -10,7 +10,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/** A year of invented chats, so the dashboard can be seen with numbers in it. */
+/** A year of invented chats, so the dashboard can be seen with numbers in it. Only the dashboard counts them. */
 class DemoData
 {
     /** ".invalid" can never be a real address, so these accounts are safe to recognise and delete. */
@@ -74,12 +74,12 @@ class DemoData
             'name' => Arr::random(self::FIRST).' '.Arr::random(self::LAST),
             'is_demo' => true,
             'assigned_to' => $user,
-            'status' => $recent ? 'open' : 'closed',
+            'status' => Conversation::SAMPLE,
         ]);
         $conversation->save();
 
         $rows = [];
-        $count = $recent ? random_int(1, 5) : random_int(6, 26);
+        $count = $recent ? Arr::random([1, 3, 5]) : random_int(6, 26);
         for ($i = 0; $i < $count; $i++) {
             $incoming = $i % 2 === 0;
             $last = ['direction' => $incoming ? 'in' : 'out', 'body' => Arr::random($incoming ? self::ASK : self::ANSWER)];
@@ -104,7 +104,7 @@ class DemoData
             'preview' => ($last['direction'] === 'out' ? 'আপনি: ' : '').$last['body'],
             'last_message_at' => $lastAt,
             'last_inbound_at' => $lastIn,
-            'unread_count' => $recent && $last['direction'] === 'in' ? random_int(1, 3) : 0,
+            'unread_count' => $recent ? random_int(1, 4) : 0,
             'ordered_at' => ! $recent && random_int(1, 100) <= 34 ? $lastAt : null,
         ]);
     }

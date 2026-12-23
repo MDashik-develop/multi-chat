@@ -13,6 +13,9 @@ class Conversation extends Model
     /** Meta accepts free-form replies for this long after the customer's last message. */
     public const WINDOW_HOURS = 24;
 
+    /** Status of the dashboard's sample chats. The inbox never shows them. */
+    public const SAMPLE = 'sample';
+
     protected $guarded = ['id'];
 
     protected function casts(): array
