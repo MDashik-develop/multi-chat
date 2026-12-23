@@ -10,10 +10,12 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Setting;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Writes answers, and nothing else. It is never given a channel token and cannot
@@ -31,6 +33,11 @@ class AiAssistant
     private const MAX_LOOKUP_ROUNDS = 3;
 
     private const MAX_LOOKUPS_PER_ROUND = 3;
+
+    /** Seconds for one AI call, and for a whole answer with its lookups. */
+    private const CALL_SECONDS = 60;
+
+    private const ANSWER_SECONDS = 140;
 
     private const RULES = <<<'TEXT'
         You answer customer messages for a business. The owner's instructions are below, between <instructions> tags.
@@ -132,8 +139,11 @@ class AiAssistant
         $apis = AiApi::where('is_active', true)->orderBy('id')->get()->keyBy(fn (AiApi $api): string => $this->apis->functionName($api));
         $tools = $apis->map(fn (AiApi $api): array => $this->apis->describe($api))->values()->all();
 
+        $deadline = now()->addSeconds(self::ANSWER_SECONDS);
+
         for ($round = 0; ; $round++) {
-            $reply = $this->complete($messages, $tools, mayCall: $round < self::MAX_LOOKUP_ROUNDS);
+            $seconds = max(5, min(self::CALL_SECONDS, (int) now()->diffInSeconds($deadline)));
+            $reply = $this->complete($messages, $tools, mayCall: $round < self::MAX_LOOKUP_ROUNDS, seconds: $seconds);
             $calls = $reply['tool_calls'] ?? [];
 
             if ($calls === [] || $round >= self::MAX_LOOKUP_ROUNDS) {
@@ -178,6 +188,12 @@ class AiAssistant
         }
     }
 
+    /** Tells a connection that was never made from an answer that took too long. */
+    private function neverConnected(Throwable $e): bool
+    {
+        return $e instanceof ConnectionException && ! preg_match('/Operation timed out|Empty reply|Recv failure/i', $e->getMessage());
+    }
+
     /** Shown on the My AI page, since nobody watches a background job. */
     public function rememberError(AiException $e): void
     {
@@ -189,21 +205,31 @@ class AiAssistant
      * @param  list<array<string, mixed>>  $tools
      * @return array<string, mixed> The assistant's message
      */
-    private function complete(array $messages, array $tools, bool $mayCall): array
+    private function complete(array $messages, array $tools, bool $mayCall, int $seconds): array
     {
         $provider = $this->provider();
         $key = Setting::get("ai_{$provider->value}_key") ?? throw new AiException("{$provider->label()}-এর API key দেওয়া নেই।");
         $url = rtrim(Setting::get("ai_{$provider->value}_url") ?? $provider->defaultUrl(), '/');
 
         try {
-            $response = Http::withToken($key)->acceptJson()->connectTimeout(5)->timeout(30)->withoutRedirecting()
+            $response = Http::withToken($key)->acceptJson()->connectTimeout(10)->timeout($seconds)->withoutRedirecting()
+                // Some hosts have a broken IPv6 route to Google. Nothing was sent yet, so trying again is safe.
+                ->retry(2, 0, function (Throwable $e, PendingRequest $request): bool {
+                    $request->withOptions(['force_ip_resolve' => 'v4']);
+
+                    return $this->neverConnected($e);
+                }, throw: false)
                 ->post($url.'/chat/completions', [
                     'model' => Setting::get("ai_{$provider->value}_model") ?? $provider->defaultModel(),
                     'messages' => $messages,
                     ...($tools === [] ? [] : ['tools' => $tools, 'tool_choice' => $mayCall ? 'auto' : 'none']),
                 ]);
-        } catch (ConnectionException) {
-            throw new AiException("{$provider->label()}-এর সার্ভারের সাথে যোগাযোগ করা যায়নি।");
+        } catch (ConnectionException $e) {
+            Log::warning('AI could not be reached', ['provider' => $provider->value, 'error' => $e->getMessage()]);
+
+            throw new AiException($this->neverConnected($e)
+                ? "আপনার সার্ভার {$provider->label()}-এর সাথে সংযোগ করতে পারছে না। হোস্টিং কোম্পানিকে বলুন ".parse_url($url, PHP_URL_HOST).' ঠিকানাটা খুলে দিতে। ('.Str::before(Str::after($e->getMessage(), 'cURL '), ' (see').')'
+                : "{$provider->label()} {$seconds} সেকেন্ডের মধ্যে উত্তর দেয়নি। আবার চেষ্টা করুন, বারবার হলে আরও দ্রুত একটা model দিন।");
         }
 
         if (! $response->successful()) {

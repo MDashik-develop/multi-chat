@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Inbox;
 use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -185,6 +186,26 @@ class AiReplyTest extends TestCase
 
         $this->assertSame([0, 1], [$this->sentToCustomer(), $conversation->unread_count]);
         $this->actingAs(User::factory()->admin()->create())->get('/ai')->assertOk()->assertSee('API key not valid')->assertDontSee('gem-key');
+    }
+
+    public function test_unreachable_and_slow_providers_are_told_apart(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $attempts = 0;
+        $error = 'cURL error 28: Failed to connect to generativelanguage.googleapis.com port 443 after 10001 ms: Timeout was reached (see https://curl.haxx.se)';
+        Http::fake(function () use (&$attempts, &$error): never {
+            $attempts++;
+            throw new ConnectionException($error);
+        });
+
+        $this->post('/ai/try', ['question' => 'hi'])->assertSessionHasErrors('question');
+        $this->assertStringContainsString('হোস্টিং', session('errors')->first('question'));
+        $this->assertSame(2, $attempts);
+
+        [$attempts, $error] = [0, 'cURL error 28: Operation timed out after 60001 milliseconds with 0 bytes received'];
+        $this->post('/ai/try', ['question' => 'hi'])->assertSessionHasErrors('question');
+        $this->assertStringContainsString('সেকেন্ডের মধ্যে উত্তর দেয়নি', session('errors')->first('question'));
+        $this->assertSame(1, $attempts);
     }
 
     public function test_photo_reaches_the_ai_only_as_a_marker(): void
