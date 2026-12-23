@@ -20,7 +20,7 @@ Messenger, Instagram ও WhatsApp-এর চ্যাট এক ইনবক্�
 - `npm run build`
 - Queue worker আলাদা করে লাগে না: PHP-FPM বা LiteSpeed-এ webhook-এর পরপরই ছবি, ভয়েস ও নাম নামানো হয়।
 - Cron: `* * * * * php artisan schedule:run`। এটা আটকে যাওয়া ডাউনলোড আবার চেষ্টা করে।
-- `APP_KEY` ব্যাকআপ রাখুন। এটা হারালে সেটিংসে সেভ করা token আর পড়া যাবে না।
+- `storage/app/private` ফোল্ডার ব্যাকআপ রাখুন, সার্ভার বদলালে ডাটাবেসের সাথে এটাও নিন। এর `settings.key` ফাইল দিয়ে সেটিংসের token তালা দেওয়া থাকে। ফাইলটা নিজে থেকেই তৈরি হয়, `APP_KEY` বদলালে token-এর কিছু হয় না।
 
 ## কোড কোথায়
 

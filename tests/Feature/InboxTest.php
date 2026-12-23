@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Encryption\Encrypter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -277,15 +278,32 @@ class InboxTest extends TestCase
         Storage::assertExists("media/{$other->id}/a.jpg");
     }
 
-    public function test_settings_can_be_entered_again_after_the_app_key_changed(): void
+    public function test_saved_tokens_survive_a_new_app_key(): void
+    {
+        Crypt::swap(new Encrypter(random_bytes(32), 'aes-256-cbc'));
+
+        $this->assertSame('pt', Setting::get('messenger_page_token'));
+        $this->assertSame('0600', substr(sprintf('%o', fileperms($this->settingsKeyPath)), -4));
+    }
+
+    public function test_tokens_saved_with_the_app_key_move_to_their_own_key_when_read(): void
+    {
+        DB::table('settings')->where('key', 'messenger_page_token')->update(['value' => Crypt::encryptString('old')]);
+
+        $this->assertSame('old', Setting::get('messenger_page_token'));
+
+        Crypt::swap(new Encrypter(random_bytes(32), 'aes-256-cbc'));
+        $this->assertSame('old', Setting::get('messenger_page_token'));
+    }
+
+    public function test_settings_can_be_entered_again_after_every_key_is_lost(): void
     {
         $this->actingAs(User::factory()->admin()->create());
-        $otherKey = new Encrypter(random_bytes(32), 'aes-256-cbc');
-        DB::table('settings')->update(['value' => $otherKey->encryptString('old')]);
+        unlink($this->settingsKeyPath);
 
         $this->postJson(route('chat.send', $this->chat()), ['body' => 'hi'])->assertOk();
         $this->assertSame('failed', Message::sole()->status);
-        $this->get('/settings')->assertOk()->assertSee('APP_KEY');
+        $this->get('/settings')->assertOk()->assertSee('আর পড়া যাচ্ছে না');
 
         $this->put('/settings/messenger', ['messenger_page_token' => 'new'])->assertSessionHasNoErrors();
         $this->assertSame('new', Setting::get('messenger_page_token'));

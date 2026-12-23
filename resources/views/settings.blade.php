@@ -5,7 +5,7 @@
             <p class="rounded-lg bg-brand/10 px-4 py-3">প্রথমবার কানেক্ট করছেন? <a class="font-semibold text-brand underline" href="{{ route('guide') }}">ধাপে ধাপে গাইড দেখুন</a></p>
             <x-flash />
             @if ($hasUnreadable)
-                <p role="alert" class="rounded-lg bg-danger-soft px-4 py-3 text-danger">সার্ভারের APP_KEY বদলে গেছে, তাই আগে সেভ করা কিছু token আর পড়া যাচ্ছে না। খালি দেখানো ঘরগুলো আবার পূরণ করে সেভ করুন, তারপর প্রতিটা চ্যানেল আবার কানেক্ট করুন।</p>
+                <p role="alert" class="rounded-lg bg-danger-soft px-4 py-3 text-danger">আগে সেভ করা কিছু token আর পড়া যাচ্ছে না, কারণ যে key দিয়ে রাখা ছিল সেটা সার্ভারে নেই। খালি দেখানো ঘরগুলো আবার পূরণ করে সেভ করুন, তারপর প্রতিটা চ্যানেল আবার কানেক্ট করুন।</p>
             @endif
 
             @foreach ($sections as $key => $section)

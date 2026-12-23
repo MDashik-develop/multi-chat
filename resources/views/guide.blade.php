@@ -210,7 +210,7 @@
                     <ul>
                         <li>সার্ভারের <code>.env</code>-এ <code>APP_ENV=production</code> ও <code>APP_DEBUG=false</code>, তারপর <code>php artisan config:clear</code>@if (config('app.debug'))<b class="text-danger"> (এখন debug চালু আছে, বন্ধ করুন)</b>@endif</li>
                         <li>সব admin-এর শক্ত পাসওয়ার্ড</li>
-                        <li>ডাটাবেস, <code>storage/app/private</code> আর <code>.env</code>-এর নিয়মিত ব্যাকআপ। <code>APP_KEY</code> হারালে সেভ করা token আর পড়া যাবে না</li>
+                        <li>ডাটাবেস, <code>storage/app/private</code> ফোল্ডারের নিয়মিত ব্যাকআপ। ওই ফোল্ডারের <code>settings.key</code> দিয়ে token তালা দেওয়া থাকে, সার্ভার বদলালে সাথে নিন</li>
                     </ul>
                     <p>cPanel-এর <b>Cron Jobs</b>-এ প্রতি মিনিটের জন্য এটা যোগ করুন। ব্যর্থ ডাউনলোড এটা আবার চেষ্টা করে:</p>
                     @php($cron = 'cd '.base_path().' && php artisan schedule:run >/dev/null 2>&1')

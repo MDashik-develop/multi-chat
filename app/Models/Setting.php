@@ -2,10 +2,9 @@
 
 namespace App\Models;
 
-use Illuminate\Contracts\Encryption\DecryptException;
+use App\Support\SettingsEncrypter;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Crypt;
 
 class Setting extends Model
 {
@@ -19,22 +18,35 @@ class Setting extends Model
 
     protected $hidden = ['value'];
 
-    /** Encrypted with APP_KEY. Null when the key has changed since the value was saved. */
+    /** Null when the key that locked the value is gone. */
     protected function value(): Attribute
     {
         return Attribute::make(
-            get: function (?string $encrypted): ?string {
-                try {
-                    return $encrypted === null ? null : Crypt::decryptString($encrypted);
-                } catch (DecryptException) {
-                    return null;
-                }
-            },
-            set: fn (?string $value): ?string => $value === null ? null : Crypt::encryptString($value),
+            get: fn (?string $encrypted): ?string => $encrypted === null ? null : app(SettingsEncrypter::class)->decrypt($encrypted),
+            set: fn (?string $value): ?string => $value === null ? null : app(SettingsEncrypter::class)->encrypt($value),
         );
     }
 
-    /** Whether something is saved that the current APP_KEY cannot open. */
+    /** Earlier versions locked values with APP_KEY. Moves each to its own key the first time it is read. */
+    protected static function booted(): void
+    {
+        static::retrieved(function (self $setting): void {
+            $encrypted = $setting->getRawOriginal('value');
+
+            if ($encrypted === null || $setting->value !== null) {
+                return;
+            }
+
+            $value = app(SettingsEncrypter::class)->decryptWithAppKey($encrypted);
+
+            if ($value !== null) {
+                $setting->value = $value;
+                $setting->saveQuietly();
+            }
+        });
+    }
+
+    /** Whether something is saved that can no longer be opened. */
     public static function hasUnreadable(): bool
     {
         return static::whereNotNull('value')->get()->contains(fn (self $setting): bool => $setting->value === null);
