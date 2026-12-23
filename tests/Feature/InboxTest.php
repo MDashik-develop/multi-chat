@@ -6,6 +6,7 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Setting;
 use App\Models\User;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -274,6 +275,20 @@ class InboxTest extends TestCase
         $this->assertSame(1, Message::count());
         Storage::assertMissing("media/{$chat->id}/a.jpg");
         Storage::assertExists("media/{$other->id}/a.jpg");
+    }
+
+    public function test_settings_can_be_entered_again_after_the_app_key_changed(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $otherKey = new Encrypter(random_bytes(32), 'aes-256-cbc');
+        DB::table('settings')->update(['value' => $otherKey->encryptString('old')]);
+
+        $this->postJson(route('chat.send', $this->chat()), ['body' => 'hi'])->assertOk();
+        $this->assertSame('failed', Message::sole()->status);
+        $this->get('/settings')->assertOk()->assertSee('APP_KEY');
+
+        $this->put('/settings/messenger', ['messenger_page_token' => 'new'])->assertSessionHasNoErrors();
+        $this->assertSame('new', Setting::get('messenger_page_token'));
     }
 
     public function test_connect_checks_and_subscribes(): void

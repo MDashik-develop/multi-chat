@@ -4,6 +4,9 @@
             <h1 class="text-2xl font-semibold">সেটিংস</h1>
             <p class="rounded-lg bg-brand/10 px-4 py-3">প্রথমবার কানেক্ট করছেন? <a class="font-semibold text-brand underline" href="{{ route('guide') }}">ধাপে ধাপে গাইড দেখুন</a></p>
             <x-flash />
+            @if ($hasUnreadable)
+                <p role="alert" class="rounded-lg bg-danger-soft px-4 py-3 text-danger">সার্ভারের APP_KEY বদলে গেছে, তাই আগে সেভ করা কিছু token আর পড়া যাচ্ছে না। খালি দেখানো ঘরগুলো আবার পূরণ করে সেভ করুন, তারপর প্রতিটা চ্যানেল আবার কানেক্ট করুন।</p>
+            @endif
 
             @foreach ($sections as $key => $section)
                 <section id="{{ $key }}" class="scroll-mt-4 rounded-lg border border-line bg-surface p-5">

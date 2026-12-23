@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Throwable;
 
 /** Everything that changes a conversation. Knows nothing about HTTP or Blade. */
 class Inbox
@@ -144,6 +145,9 @@ class Inbox
             $this->confirmSent($message, $deliver($this->channels->for($conversation), $message));
         } catch (ChannelException $e) {
             $message->update(['status' => 'failed', 'error' => $e->getMessage()]);
+        } catch (Throwable $e) {
+            report($e);
+            $message->update(['status' => 'failed', 'error' => 'সার্ভারে সমস্যা হয়েছে। আবার পাঠানোর আগে দেখে নিন মেসেজটা গেছে কি না।']);
         }
 
         return $message;

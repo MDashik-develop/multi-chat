@@ -18,7 +18,7 @@ class SettingsController extends Controller
     {
         $webhook = $this->webhook();
         $sections = SettingFields::sections();
-        $saved = Setting::all()->pluck('value', 'key');
+        $saved = Setting::all()->pluck('value', 'key')->filter(fn (?string $value): bool => $value !== null);
         $fields = collect($sections)->flatMap(fn ($section) => $section['fields']);
 
         return view('settings', [
@@ -27,6 +27,7 @@ class SettingsController extends Controller
             'isSet' => $fields->map(fn ($field, $key) => $saved->has($key)),
             'values' => $fields->reject(fn ($field) => $field['secret'])->map(fn ($field, $key) => $saved->get($key)),
             'webhook' => $webhook,
+            'hasUnreadable' => Setting::hasUnreadable(),
             'connected' => collect(Channel::cases())->mapWithKeys(fn ($c) => [$c->value => $saved->get('connected_'.$c->value)]),
             'demoCount' => Conversation::where('is_demo', true)->count(),
         ]);
