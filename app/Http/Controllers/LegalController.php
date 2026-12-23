@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Setting;
+use App\Services\AiAssistant;
 
 class LegalController extends Controller
 {
@@ -21,6 +22,7 @@ class LegalController extends Controller
         return [
             'owner' => Setting::get('business_name', config('app.name')),
             'email' => Setting::get('contact_email'),
+            'aiProvider' => Setting::get('ai_enabled') === '1' ? app(AiAssistant::class)->provider() : null,
         ];
     }
 }

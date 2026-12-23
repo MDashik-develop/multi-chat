@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\Channel;
 use App\Models\Conversation;
 use App\Services\Inbox;
+use App\Services\QueueAfterResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -12,7 +13,7 @@ use Illuminate\Validation\Rule;
 /** Practice conversations, so the inbox can be tried before Meta is connected. */
 class DemoController extends Controller
 {
-    public function store(Request $request, Inbox $inbox)
+    public function store(Request $request, Inbox $inbox, QueueAfterResponse $queue)
     {
         $data = $request->validate([
             'channel' => ['required', Rule::enum(Channel::class)],
@@ -26,6 +27,7 @@ class DemoController extends Controller
             ['name' => $data['name'], 'is_demo' => true],
         );
         $inbox->record($conversation, 'in', 'demo.'.Str::uuid(), now(), ['type' => 'text', 'body' => $data['body']]);
+        $queue->schedule();
 
         return redirect()->route('chat', $conversation);
     }

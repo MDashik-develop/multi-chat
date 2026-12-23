@@ -18,6 +18,11 @@
     <h2>Who can see it</h2>
     <p>Only our staff with a login can see conversations. Data is stored on our hosting provider’s server. Our replies are delivered by Meta, whose own privacy policy also applies. We may disclose information where the law requires it.</p>
 
+    @if ($aiProvider)
+        <h2>AI assistant</h2>
+        <p>An AI assistant may write replies to you. To do so, the recent text of our conversation is sent to {{ $aiProvider === App\Enums\AiProvider::Gemini ? 'Google (Gemini)' : 'OpenAI (GPT)' }}. Your name, phone number, photos and voice messages are not sent, unless you write such details in a message. You can ask for a person at any time.</p>
+    @endif
+
     <h2>How long we keep it</h2>
     <p>We keep conversations until we no longer need them or you ask us to delete them.</p>
 

@@ -14,6 +14,7 @@
                 @endif
             </span>
             <span class="sr-only">{{ $item->channel->label() }}</span>
+            @if ($item->ai_status === 'handoff')<span class="mt-0.5 inline-block rounded-full bg-warn-soft px-2 text-xs text-warn">মানুষ দরকার</span>@endif
             @if ($item->assignee)<span class="block truncate text-xs text-soft">দায়িত্বে {{ $item->assignee->name }}</span>@endif
         </span>
     </a>

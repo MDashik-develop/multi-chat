@@ -7,6 +7,7 @@ use App\Channels\Channels;
 use App\Enums\Channel;
 use App\Jobs\DownloadMedia;
 use App\Jobs\FetchProfile;
+use App\Jobs\ReplyWithAi;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
@@ -21,7 +22,7 @@ use Throwable;
 /** Everything that changes a conversation. Knows nothing about HTTP or Blade. */
 class Inbox
 {
-    public function __construct(private Channels $channels) {}
+    public function __construct(private Channels $channels, private AiAssistant $assistant) {}
 
     public function conversation(Channel $channel, string $externalId, array $attributes = []): Conversation
     {
@@ -65,6 +66,10 @@ class Inbox
                 DownloadMedia::dispatch($message)->afterCommit();
             }
 
+            if ($direction === 'in' && $this->assistant->isOnForChannel($conversation->channel)) {
+                ReplyWithAi::dispatch($message)->afterCommit();
+            }
+
             return $message;
         });
     }
@@ -97,6 +102,13 @@ class Inbox
             fn ($driver, $message) => $driver->sendText($conversation, $text));
     }
 
+    /** The same path as a typed reply, only without a staff member's name on it. */
+    public function sendAiText(Conversation $conversation, string $text): Message
+    {
+        return $this->send($conversation, null, ['type' => 'text', 'body' => $text, 'is_ai' => true],
+            fn ($driver, $message) => $driver->sendText($conversation, $text));
+    }
+
     public function sendImage(Conversation $conversation, User $user, UploadedFile $image): Message
     {
         $content = [
@@ -122,7 +134,7 @@ class Inbox
             fn ($driver, $message) => $driver->sendAudio($conversation, $message));
     }
 
-    private function send(Conversation $conversation, User $user, array $content, callable $deliver): Message
+    private function send(Conversation $conversation, ?User $user, array $content, callable $deliver): Message
     {
         if (! $conversation->canReply()) {
             throw new ChannelException('২৪ ঘণ্টা পার হয়ে গেছে। কাস্টমার আবার মেসেজ দিলে রিপ্লাই করা যাবে।');
@@ -132,7 +144,7 @@ class Inbox
             $message = $conversation->messages()->create([
                 ...$content,
                 'direction' => 'out',
-                'user_id' => $user->id,
+                'user_id' => $user?->id,
                 'status' => 'pending',
                 'sent_at' => now(),
             ]);
@@ -140,6 +152,11 @@ class Inbox
 
             return $message;
         });
+
+        // Once a person answers, the AI stays out of this chat until it is switched back on.
+        if ($user && $this->assistant->isOnForChannel($conversation->channel)) {
+            $conversation->update(['ai_status' => 'paused']);
+        }
 
         try {
             $this->confirmSent($message, $deliver($this->channels->for($conversation), $message));

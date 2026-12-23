@@ -36,7 +36,7 @@
             <p class="bubble italic text-soft {{ $out ? 'bubble-mine' : 'bubble-theirs' }}">{{ $message->preview() }}</p>
         @endif
         <p class="flex items-center gap-1.5 px-1 text-xs text-soft">
-            @if ($out)<span>{{ $message->user?->name ?? 'অন্য অ্যাপ থেকে' }}</span>@endif
+            @if ($out)<span>{{ $message->is_ai ? 'AI' : ($message->user?->name ?? 'অন্য অ্যাপ থেকে') }}</span>@endif
             <time>{{ $at->format('g:i A') }}</time>
             @if ($out)
                 <span title="{{ $statuses[$message->status] }}" class="{{ ['read' => 'text-messenger', 'failed' => 'text-danger'][$message->status] ?? '' }}">

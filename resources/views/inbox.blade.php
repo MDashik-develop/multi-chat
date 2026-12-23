@@ -40,6 +40,13 @@
                             <x-icon :name="$closing ? 'done' : 'inbox'" /><span class="max-sm:sr-only">{{ $closing ? 'শেষ করুন' : 'আবার খুলুন' }}</span>
                         </button>
                     </form>
+                    @if ($aiIsOn)
+                        <form method="post" action="{{ route('chat.update', $conversation) }}">
+                            @csrf @method('patch')
+                            @php($aiAnswers = $conversation->ai_status === null)
+                            <button class="icon-btn {{ $aiAnswers ? 'bg-brand/15 text-brand' : '' }}" name="ai" value="{{ $aiAnswers ? 0 : 1 }}" aria-pressed="{{ $aiAnswers ? 'true' : 'false' }}" aria-label="AI উত্তর দেবে" title="{{ $aiAnswers ? 'এই চ্যাটে AI উত্তর দিচ্ছে, থামাতে চাপুন' : 'এই চ্যাটে AI থেমে আছে, চালু করতে চাপুন' }}"><x-icon name="ai" /></button>
+                        </form>
+                    @endif
                     <form method="post" action="{{ route('chat.update', $conversation) }}">
                         @csrf @method('patch')
                         @php($ordered = (bool) $conversation->ordered_at)

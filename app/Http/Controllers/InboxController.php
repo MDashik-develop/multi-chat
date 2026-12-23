@@ -6,6 +6,7 @@ use App\Channels\ChannelException;
 use App\Enums\Channel;
 use App\Models\Conversation;
 use App\Models\User;
+use App\Services\AiAssistant;
 use App\Services\Inbox;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -92,15 +93,21 @@ class InboxController extends Controller
             'assigned_to' => ['sometimes', 'nullable', Rule::exists('users', 'id')->where('is_active', true)],
             'note' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'ordered' => ['sometimes', 'boolean'],
+            'ai' => ['sometimes', 'boolean'],
         ]);
 
         if (isset($data['ordered'])) {
             $data['ordered_at'] = $data['ordered'] ? now() : null;
         }
-        $conversation->update(Arr::except($data, 'ordered'));
+        if (isset($data['ai'])) {
+            $data['ai_status'] = $data['ai'] ? null : 'paused';
+        } elseif (($data['status'] ?? null) === 'closed') {
+            $data['ai_status'] = null; // the next conversation starts fresh
+        }
+        $conversation->update(Arr::except($data, ['ordered', 'ai']));
 
         // The confirmation shows in the details panel, so only its own fields ask for it.
-        return isset($data['ordered']) || isset($data['status']) ? back() : back()->with('ok', 'সেভ হয়েছে।');
+        return isset($data['ordered']) || isset($data['status']) || isset($data['ai']) ? back() : back()->with('ok', 'সেভ হয়েছে।');
     }
 
     public function destroy(Conversation $conversation)
@@ -148,6 +155,7 @@ class InboxController extends Controller
             'conversation' => $conversation?->load('assignee'),
             'messages' => $messages->take($limit)->reverse()->values(),
             'olderLimit' => $messages->count() > $limit ? $limit + self::PAGE : null,
+            'aiIsOn' => $conversation !== null && app(AiAssistant::class)->isOnForChannel($conversation->channel),
             'staff' => $conversation ? User::where('is_active', true)->orWhere('id', $conversation->assigned_to)->orderBy('name')->get() : collect(),
             'unread' => $unreadBy->sum(),
             'unreadBy' => (object) $unreadBy->all(),

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AiController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AvatarController;
 use App\Http\Controllers\DashboardController;
@@ -41,6 +42,13 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/settings/{channel}/connect', [SettingsController::class, 'connect'])->name('settings.connect');
 
         Route::post('/settings/whatsapp/register', [SettingsController::class, 'registerNumber'])->name('settings.register');
+
+        Route::get('/ai', [AiController::class, 'edit'])->name('ai');
+        Route::put('/ai', [AiController::class, 'update'])->name('ai.update');
+        Route::post('/ai/try', [AiController::class, 'tryOut'])->middleware('throttle:20,1')->name('ai.try');
+        Route::post('/ai/instructions', [AiController::class, 'storeInstruction'])->name('ai.instructions.store');
+        Route::put('/ai/instructions/{instruction}', [AiController::class, 'updateInstruction'])->name('ai.instructions.update');
+        Route::delete('/ai/instructions/{instruction}', [AiController::class, 'destroyInstruction'])->name('ai.instructions.destroy');
 
         Route::post('/demo', [DemoController::class, 'store'])->name('demo.store');
         Route::delete('/demo', [DemoController::class, 'destroy'])->name('demo.destroy');
