@@ -13,7 +13,7 @@
     <x-step title="নম্বর ঠিক করুন">
         <p>নতুন একটা SIM নেওয়াই সবচেয়ে নিরাপদ। এই নম্বরে পরে ফোনে WhatsApp অ্যাপ খুলবেন না।</p>
         <x-fix title="আমার চালু WhatsApp নম্বরটাই দিতে চাই">
-            <p class="text-red-800">তাহলে আগে ফোনের WhatsApp অ্যাকাউন্ট মুছতে হবে। ওই নম্বরের চ্যাট আর গ্রুপ হারাবে, আর নম্বরটা WhatsApp অ্যাপে চলবে না। ব্যক্তিগত নম্বর হলে করবেন না।</p>
+            <p class="text-danger">তাহলে আগে ফোনের WhatsApp অ্যাকাউন্ট মুছতে হবে। ওই নম্বরের চ্যাট আর গ্রুপ হারাবে, আর নম্বরটা WhatsApp অ্যাপে চলবে না। ব্যক্তিগত নম্বর হলে করবেন না।</p>
             <ul>
                 <li>দরকারি চ্যাট Export করুন, গ্রুপে অন্য কাউকে admin করুন।</li>
                 <li>WhatsApp-এর <b>Settings &gt; Account &gt; Delete my account</b> থেকে মুছুন। শুধু uninstall করলে হবে না।</li>
@@ -63,7 +63,7 @@
 
     <x-step title="স্থায়ী token বানান">
         <p>একই পেজে <b>Send message &gt; Step 1: Generate token</b> চেপে token বানিয়ে পাশের কপি আইকনে চাপুন।</p>
-        <p class="rounded-md bg-red-50 px-4 py-3 text-red-800">এই token দিয়ে যে কেউ আপনার নম্বর থেকে মেসেজ পাঠাতে পারে। পাশের <b>Code</b> ট্যাবেও পুরো token দেখা যায়, তাই স্ক্রিনশট দেওয়ার আগে ঢেকে নিন।</p>
+        <p class="rounded-md bg-danger-soft px-4 py-3 text-danger">এই token দিয়ে যে কেউ আপনার নম্বর থেকে মেসেজ পাঠাতে পারে। পাশের <b>Code</b> ট্যাবেও পুরো token দেখা যায়, তাই স্ক্রিনশট দেওয়ার আগে ঢেকে নিন।</p>
         <x-fix title="Token তৈরি হচ্ছে না">
             <p>System user দিয়ে বানান:</p>
             <ul>
@@ -87,7 +87,7 @@
             <li>ডান পাশে QR code-এর পাশের <b>Code</b> ট্যাবে চাপুন।</li>
             <li><code>/v25.0/</code> আর <code>/messages</code>-এর মাঝের লম্বা সংখ্যাটা কপি করুন।</li>
         </ul>
-        <p class="rounded-md bg-ground px-3 py-2 font-mono text-sm break-all">https://graph.facebook.com/v25.0/<mark class="rounded bg-amber-200 px-1 font-semibold">123456789012345</mark>/messages</p>
+        <p class="rounded-md bg-ground px-3 py-2 font-mono text-sm break-all">https://graph.facebook.com/v25.0/<mark class="rounded bg-warn-soft px-1 text-warn font-semibold">123456789012345</mark>/messages</p>
         <p class="text-sm text-soft">সংখ্যাটা দুই লাইনে ভেঙে দেখালে পুরোটাই নিন। <code>v25.0</code>-এর জায়গায় অন্য version-ও থাকতে পারে।</p>
         <x-fix title="ফোন নম্বর আর Phone Number ID কি একই?">
             <p>না। Phone Number ID হলো Meta-র দেওয়া আলাদা একটা সংখ্যা। ঘরটায় ফোন নম্বর বসালে কাজ করবে না।</p>

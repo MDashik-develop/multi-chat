@@ -1,24 +1,26 @@
 @php($tz = config('app.display_timezone'))
 @forelse ($conversations as $item)
+    @php($at = $item->last_message_at?->timezone($tz))
     <a href="{{ route('chat', [$item, ...$filters]) }}" @if($conversation?->is($item)) aria-current="true" @endif
-       class="block border-b border-line px-4 py-3 hover:bg-ground aria-[current]:bg-brand/10">
-        <span class="flex items-baseline gap-2">
-            <span class="truncate {{ $item->unread_count ? 'font-semibold' : '' }}">{{ $item->displayName() }}</span>
-            <time class="ml-auto shrink-0 text-xs text-soft">{{ $item->last_message_at?->timezone($tz)->format($item->last_message_at->timezone($tz)->isToday() ? 'g:i A' : 'd/m/y') }}</time>
-        </span>
-        <span class="flex items-center gap-2">
-            <span class="truncate text-sm {{ $item->unread_count ? 'text-ink' : 'text-soft' }}">{{ $item->preview }}</span>
-            @if ($item->unread_count)
-                <span class="ml-auto shrink-0 rounded-full bg-brand px-2 text-xs leading-5 font-semibold text-white" aria-label="{{ $item->unread_count }}টি না পড়া">{{ $item->unread_count }}</span>
-            @endif
-        </span>
-        <span class="flex gap-2 text-xs text-soft">
-            <x-channel :channel="$item->channel" />
-            @if ($item->assignee)<span class="truncate">দায়িত্বে: {{ $item->assignee->name }}</span>@endif
+       class="flex items-center gap-3 rounded-xl px-2.5 py-2.5 hover:bg-ground aria-[current]:bg-brand/12">
+        <x-avatar :conversation="$item" />
+        <span class="min-w-0 flex-1">
+            <span class="flex items-baseline gap-2">
+                <span class="truncate {{ $item->unread_count ? 'font-semibold' : '' }}">{{ $item->displayName() }}</span>
+                <time class="ml-auto shrink-0 text-xs text-soft">{{ $at?->format($at->isToday() ? 'g:i A' : 'd/m/y') }}</time>
+            </span>
+            <span class="flex items-center gap-2">
+                <span class="truncate text-sm {{ $item->unread_count ? 'text-ink' : 'text-soft' }}">{{ $item->preview }}</span>
+                @if ($item->unread_count)
+                    <span class="ml-auto shrink-0 rounded-full bg-brand px-2 text-xs leading-5 font-semibold text-on-brand" aria-label="{{ $item->unread_count }}টি না পড়া">{{ $item->unread_count }}</span>
+                @endif
+            </span>
+            <span class="sr-only">{{ $item->channel->label() }}</span>
+            @if ($item->assignee)<span class="block truncate text-xs text-soft">দায়িত্বে {{ $item->assignee->name }}</span>@endif
         </span>
     </a>
 @empty
-    <div class="p-6 text-soft">
+    <div class="p-4 text-soft">
         @if ($query['q'] !== '')
             “{{ $query['q'] }}” দিয়ে কিছু পাওয়া যায়নি।
         @else

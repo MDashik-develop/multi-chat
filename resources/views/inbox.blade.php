@@ -1,79 +1,91 @@
 @php($pollUrl = route('inbox.poll', [...$filters, 'chat' => $conversation?->id, 'limit' => request('limit'), 'more' => request('more')], false))
-<x-layout :title="$conversation?->displayName() ?? 'ইনবক্স'">
-    <p id="offline" hidden role="alert" class="bg-red-700 px-4 py-1 text-center text-sm text-white">সার্ভারের সাথে সংযোগ নেই। আবার চেষ্টা চলছে।</p>
+<x-layout :title="$conversation?->displayName() ?? 'ইনবক্স'" :unread="$unread" :in-chat="(bool) $conversation">
+    <p id="offline" hidden role="alert" class="bg-danger px-4 py-1 text-center text-sm text-surface">সার্ভারের সাথে সংযোগ নেই। আবার চেষ্টা চলছে।</p>
     <main data-poll="{{ $pollUrl }}" class="flex min-h-0 flex-1">
-        <section aria-label="চ্যাটের তালিকা" class="{{ $conversation ? 'hidden md:flex' : 'flex' }} w-full shrink-0 flex-col border-r border-line bg-white md:w-80">
-            <div class="space-y-2 border-b border-line p-3">
-                <form method="get" action="{{ route('inbox') }}">
+        <section aria-label="চ্যাটের তালিকা" class="{{ $conversation ? 'hidden md:flex' : 'flex' }} w-full shrink-0 flex-col border-r border-line bg-surface md:w-80 xl:w-96">
+            <div class="space-y-3 border-b border-line p-3">
+                <form method="get" action="{{ route('inbox') }}" class="relative">
                     @if ($query['channel'])<input type="hidden" name="channel" value="{{ $query['channel'] }}">@endif
-                    <input class="field" type="search" name="q" value="{{ $query['q'] }}" placeholder="নাম, নম্বর বা মেসেজ খুঁজুন" aria-label="খুঁজুন">
+                    <x-icon name="search" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-soft" />
+                    <input class="field rounded-full bg-ground pl-10 text-base" type="search" name="q" value="{{ $query['q'] }}" placeholder="নাম, নম্বর বা মেসেজ" aria-label="চ্যাট খুঁজুন">
                 </form>
-                <nav aria-label="চ্যানেল" class="flex flex-wrap gap-1">
-                    <a class="tab" href="{{ route('inbox', array_diff_key($filters, ['channel' => 1])) }}" @if(! $query['channel']) aria-current="true" @endif>সব</a>
-                    @foreach (App\Enums\Channel::cases() as $channel)
-                        <a class="tab" href="{{ route('inbox', [...$filters, 'channel' => $channel->value]) }}" @if($query['channel'] === $channel->value) aria-current="true" @endif>{{ $channel->label() }}</a>
-                    @endforeach
-                </nav>
-                <nav aria-label="অবস্থা" class="flex gap-1">
-                    @foreach (['open' => 'খোলা', 'mine' => 'আমার', 'closed' => 'শেষ'] as $view => $label)
-                        <a class="tab" href="{{ route('inbox', array_filter(['channel' => $query['channel'], 'view' => $view])) }}" @if($query['view'] === $view && $query['q'] === '') aria-current="true" @endif>{{ $label }}</a>
+                <nav aria-label="চ্যানেল" class="grid grid-cols-4 gap-1">
+                    @php($colors = ['' => 'text-brand', 'messenger' => 'text-messenger', 'instagram' => 'text-instagram', 'whatsapp' => 'text-whatsapp'])
+                    @foreach (['' => 'সব', ...collect(App\Enums\Channel::cases())->mapWithKeys(fn ($c) => [$c->value => $c->label()])] as $value => $label)
+                        <a href="{{ route('inbox', array_filter([...$filters, 'channel' => $value])) }}" @if((string) $query['channel'] === $value) aria-current="true" @endif
+                           class="flex flex-col items-center gap-0.5 rounded-lg py-1.5 text-xs text-soft hover:bg-ground aria-[current]:bg-brand/12 aria-[current]:font-semibold aria-[current]:text-ink">
+                            <x-icon :name="$value ?: 'all'" class="{{ $colors[$value] }}" />{{ $label }}
+                        </a>
                     @endforeach
                 </nav>
             </div>
-            <div id="list" class="min-h-0 flex-1 overflow-y-auto">@include('partials.list')</div>
+            <div id="list" class="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">@include('partials.list')</div>
         </section>
 
         @if ($conversation)
-            <section aria-label="চ্যাট" class="flex min-w-0 flex-1 flex-col">
-                <div class="flex items-center gap-3 border-b border-line bg-white px-4 py-2">
-                    <a href="{{ route('inbox', $filters) }}" class="btn-quiet md:hidden" aria-label="তালিকায় ফিরুন">←</a>
-                    <div class="min-w-0">
+            <section aria-label="চ্যাট" class="relative flex min-w-0 flex-1 flex-col">
+                <div class="flex h-16 shrink-0 items-center gap-2 border-b border-line bg-surface px-2 md:px-4">
+                    <a href="{{ route('inbox', $filters) }}" class="icon-btn md:hidden" aria-label="তালিকায় ফিরুন"><x-icon name="back" /></a>
+                    <x-avatar :conversation="$conversation" />
+                    <div class="ml-1 min-w-0 flex-1">
                         <h1 class="truncate text-lg leading-tight font-semibold">{{ $conversation->displayName() }}</h1>
-                        <x-channel :channel="$conversation->channel" />
-                        @if ($conversation->is_demo)<span class="text-xs text-soft">· Demo, আসলে কোথাও যাবে না</span>@endif
+                        <p class="truncate text-xs text-soft"><x-channel :channel="$conversation->channel" /> @if ($conversation->is_demo) Demo, রিপ্লাই কোথাও যাবে না @endif</p>
                     </div>
-                    <form method="post" action="{{ route('chat.update', $conversation) }}" class="ml-auto shrink-0">
+                    <form method="post" action="{{ route('chat.update', $conversation) }}">
                         @csrf @method('patch')
-                        <button class="btn-quiet" name="status" value="{{ $conversation->status === 'open' ? 'closed' : 'open' }}">{{ $conversation->status === 'open' ? 'শেষ করুন' : 'আবার খুলুন' }}</button>
+                        @php($closing = $conversation->status === 'open')
+                        <button class="btn-quiet flex items-center gap-2 max-sm:size-10 max-sm:justify-center max-sm:rounded-full max-sm:border-0 max-sm:p-0" name="status" value="{{ $closing ? 'closed' : 'open' }}" title="{{ $closing ? 'চ্যাট শেষ করুন' : 'আবার খুলুন' }}">
+                            <x-icon :name="$closing ? 'done' : 'inbox'" /><span class="max-sm:sr-only">{{ $closing ? 'শেষ করুন' : 'আবার খুলুন' }}</span>
+                        </button>
                     </form>
+                    <button type="button" class="icon-btn" data-toggle="details" aria-controls="details" aria-expanded="{{ session('ok') ? 'true' : 'false' }}" aria-label="কাস্টমারের তথ্য ও নোট" title="কাস্টমারের তথ্য ও নোট"><x-icon name="info" /></button>
                 </div>
 
-                <details class="border-b border-line bg-white px-4 py-2 lg:hidden">
-                    <summary class="text-sm text-soft">কাস্টমারের তথ্য ও নোট</summary>
-                    <div class="pt-3">@include('partials.details')</div>
-                </details>
-
-                <div id="scroller" class="min-h-0 flex-1 overflow-y-auto p-4">
+                <div id="scroller" class="min-h-0 flex-1 overflow-y-auto px-3 py-4 md:px-6">
                     @if ($olderLimit)
                         <a class="mb-4 block text-center text-sm text-brand underline" href="{{ route('chat', [$conversation, ...$filters, 'limit' => $olderLimit]) }}">আগের মেসেজ দেখুন</a>
                     @endif
                     <div id="thread" class="space-y-3">@include('partials.thread')</div>
                 </div>
 
-                <div class="border-t border-line bg-white p-3">
+                <div class="border-t border-line bg-surface px-2 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] md:px-4">
                     <div id="window">@include('partials.window')</div>
-                    <p id="reply-error" role="alert" class="text-sm text-red-700">{{ $errors->first() }}</p>
+                    <p id="reply-error" role="alert" class="px-2 text-sm text-danger">{{ $errors->first() }}</p>
                     <form id="reply" method="post" action="{{ route('chat.send', $conversation) }}" enctype="multipart/form-data">
                         @csrf
-                        <fieldset class="flex items-end gap-2 disabled:opacity-50" @disabled(! $conversation->canReply())>
-                            <label class="btn-quiet shrink-0 cursor-pointer focus-within:outline-2">ছবি<input class="sr-only" type="file" name="image" accept="image/jpeg,image/png"></label>
-                            <button type="button" id="record" class="btn-quiet shrink-0" data-format="{{ $conversation->channel->audioFormat() }}">ভয়েস</button>
-                            <textarea class="field max-h-40 min-w-0 flex-1 [field-sizing:content]" name="body" rows="1" placeholder="রিপ্লাই লিখুন" aria-label="রিপ্লাই">{{ old('body') }}</textarea>
-                            <button type="submit" class="btn shrink-0">পাঠান</button>
-                        </fieldset>
-                        <div id="recording" hidden class="flex items-center gap-3">
-                            <span class="size-3 animate-pulse rounded-full bg-red-600"></span>
-                            <span>রেকর্ড হচ্ছে <span id="record-time">0:00</span></span>
-                            <button type="button" id="record-cancel" class="btn-quiet ml-auto">বাতিল</button>
-                            <button type="button" id="record-send" class="btn">পাঠান</button>
+                        <div id="picked" hidden class="mb-2 flex items-center gap-3 px-2 text-sm text-soft">
+                            <img alt="" class="size-14 rounded-lg object-cover"><span class="min-w-0 truncate"></span>
+                            <button type="button" class="icon-btn" aria-label="ছবি বাদ দিন" title="ছবি বাদ দিন"><x-icon name="close" /></button>
                         </div>
-                        <p id="picked" class="mt-1 truncate text-sm text-soft"></p>
+                        <fieldset class="flex items-end gap-1 disabled:opacity-50" @disabled(! $conversation->canReply())>
+                            <label class="icon-btn" title="ছবি যোগ করুন"><x-icon name="attach" class="size-6" /><input class="sr-only" type="file" name="image" accept="image/jpeg,image/png" aria-label="ছবি যোগ করুন"></label>
+                            <button type="button" id="record" class="icon-btn" data-format="{{ $conversation->channel->audioFormat() }}" aria-label="ভয়েস রেকর্ড করুন" title="ভয়েস রেকর্ড করুন"><x-icon name="mic" class="size-6" /></button>
+                            <textarea class="field mx-1 max-h-40 min-w-0 flex-1 resize-none rounded-3xl bg-ground px-4 text-base [field-sizing:content]" name="body" rows="1" placeholder="রিপ্লাই লিখুন" aria-label="রিপ্লাই">{{ old('body') }}</textarea>
+                            <button type="submit" class="icon-btn-main" aria-label="পাঠান" title="পাঠান"><x-icon name="send" /></button>
+                        </fieldset>
+                        <div id="recording" hidden class="flex h-11 items-center gap-3">
+                            <button type="button" id="record-cancel" class="icon-btn hover:text-danger" aria-label="রেকর্ড বাতিল করুন" title="বাতিল"><x-icon name="trash" /></button>
+                            <span class="size-3 rounded-full bg-danger motion-safe:animate-pulse"></span>
+                            <span class="flex-1">রেকর্ড হচ্ছে <span id="record-time" class="ml-1 font-semibold tabular-nums">0:00</span></span>
+                            <button type="button" id="record-send" class="icon-btn-main" aria-label="ভয়েস পাঠান" title="ভয়েস পাঠান"><x-icon name="send" /></button>
+                        </div>
                     </form>
                 </div>
+
+                <aside id="details" @if(! session('ok')) hidden @endif aria-label="কাস্টমারের তথ্য" class="absolute inset-y-0 right-0 z-10 w-full overflow-y-auto border-l border-line bg-surface p-4 sm:w-80 sm:shadow-xl">
+                    <div class="mb-3 flex items-center justify-between">
+                        <h2 class="text-lg font-semibold">কাস্টমারের তথ্য</h2>
+                        <button type="button" class="icon-btn" data-toggle="details" aria-controls="details" aria-label="তথ্য বন্ধ করুন"><x-icon name="close" /></button>
+                    </div>
+                    @if (session('ok'))<p role="status" class="mb-3 rounded-lg bg-brand/12 px-3 py-2 text-sm text-brand">{{ session('ok') }}</p>@endif
+                    @include('partials.details')
+                </aside>
             </section>
-            <aside aria-label="কাস্টমারের তথ্য" class="hidden w-72 shrink-0 overflow-y-auto border-l border-line bg-white p-4 lg:block">@include('partials.details')</aside>
         @else
-            <div class="hidden flex-1 place-content-center text-soft md:grid">বাঁ পাশ থেকে একটা চ্যাট খুলুন।</div>
+            <div class="hidden flex-1 place-content-center justify-items-center gap-3 text-soft md:grid">
+                <x-icon name="all" class="size-12 text-brand/50" />
+                <p>পড়তে বা রিপ্লাই দিতে তালিকা থেকে একটা চ্যাট বেছে নিন।</p>
+            </div>
         @endif
     </main>
 </x-layout>

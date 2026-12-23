@@ -6,7 +6,7 @@
             <x-flash />
 
             @foreach ($sections as $key => $section)
-                <section id="{{ $key }}" class="scroll-mt-4 rounded-lg border border-line bg-white p-5">
+                <section id="{{ $key }}" class="scroll-mt-4 rounded-lg border border-line bg-surface p-5">
                     <div class="flex flex-wrap items-baseline gap-x-3">
                         <h2 class="text-xl font-semibold">{{ $section['title'] }}</h2>
                         @if ($key !== 'app')
@@ -64,7 +64,7 @@
                 </section>
             @endforeach
 
-            <section id="demo" class="rounded-lg border border-line bg-white p-5">
+            <section id="demo" class="rounded-lg border border-line bg-surface p-5">
                 <h2 class="text-xl font-semibold">Demo মেসেজ</h2>
                 <p class="mb-4 text-soft">Meta কানেক্ট না করেই ইনবক্স চালিয়ে দেখুন। এই চ্যাটের রিপ্লাই কোথাও যায় না।</p>
                 <form method="post" action="{{ route('demo.store') }}" class="grid gap-3 sm:grid-cols-2">

@@ -1,9 +1,9 @@
-<x-layout title="টিম">
+<x-layout title="অ্যাকাউন্ট">
     <main class="min-h-0 flex-1 overflow-y-auto">
         <div class="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
-            <h1 class="text-2xl font-semibold">টিম</h1>
+            <h1 class="text-2xl font-semibold">অ্যাকাউন্ট</h1>
             <x-flash />
-            <ul class="divide-y divide-line rounded-lg border border-line bg-white">
+            <ul class="divide-y divide-line rounded-lg border border-line bg-surface">
                 @foreach ($users as $user)
                     <li class="flex flex-wrap items-center gap-3 p-4">
                         <div class="min-w-0 {{ $user->is_active ? '' : 'opacity-60' }}">
@@ -27,7 +27,7 @@
                     </li>
                 @endforeach
             </ul>
-            <form method="post" action="{{ route('team.store') }}" class="grid gap-3 rounded-lg border border-line bg-white p-5 sm:grid-cols-2">
+            <form method="post" action="{{ route('team.store') }}" class="grid gap-3 rounded-lg border border-line bg-surface p-5 sm:grid-cols-2">
                 @csrf
                 <h2 class="text-xl font-semibold sm:col-span-2">নতুন সদস্য</h2>
                 <label>নাম<input class="field mt-1" name="name" value="{{ old('name') }}" required></label>

@@ -4,6 +4,7 @@ import '@fontsource/hind-siliguri/latin-400.css';
 import '@fontsource/hind-siliguri/latin-600.css';
 
 import { compressImage, startRecording } from './media';
+import { setupVoices } from './voice';
 
 const $ = (selector) => document.querySelector(selector);
 const inbox = $('[data-poll]');
@@ -25,6 +26,65 @@ document.querySelectorAll('[data-confirm]').forEach((form) => {
     });
 });
 
+const page = document.documentElement;
+const remember = (key, value) => {
+    try {
+        localStorage[key] = value;
+    } catch {
+        // Private windows may refuse storage; the choice then lasts for this page only.
+    }
+};
+
+$('#theme')?.addEventListener('click', () => {
+    const dark = page.dataset.theme !== 'dark';
+    if (dark) page.dataset.theme = 'dark';
+    else delete page.dataset.theme;
+    $('[name=theme-color]').content = dark ? '#202b27' : '#fafcfa';
+    remember('theme', dark ? 'dark' : 'light');
+});
+
+const menu = $('#menu');
+if (menu) {
+    const wide = matchMedia('(width >= 48rem)');
+    const drawer = (open) => {
+        document.body.classList.toggle('drawer-open', open);
+        menu.setAttribute('aria-expanded', open);
+    };
+    const sync = () => {
+        drawer(false);
+        if (wide.matches) menu.setAttribute('aria-expanded', page.dataset.sidebar !== 'collapsed');
+    };
+    sync();
+    wide.addEventListener('change', sync);
+    menu.addEventListener('click', () => {
+        if (!wide.matches) {
+            drawer(true);
+            $('#sidebar a').focus();
+            return;
+        }
+        const collapse = page.dataset.sidebar !== 'collapsed';
+        if (collapse) page.dataset.sidebar = 'collapsed';
+        else delete page.dataset.sidebar;
+        remember('sidebar', collapse ? 'collapsed' : 'open');
+        sync();
+    });
+    $('#scrim').addEventListener('click', () => drawer(false));
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && document.body.classList.contains('drawer-open')) {
+            drawer(false);
+            menu.focus();
+        }
+    });
+}
+
+document.querySelectorAll('[data-toggle]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const panel = document.getElementById(button.dataset.toggle);
+        panel.hidden = !panel.hidden;
+        document.querySelectorAll(`[data-toggle="${button.dataset.toggle}"][aria-expanded]`).forEach((b) => b.setAttribute('aria-expanded', !panel.hidden));
+    });
+});
+
 if (inbox) startInbox();
 
 function startInbox() {
@@ -39,9 +99,18 @@ function startInbox() {
 
     const toBottom = () => scroller && (scroller.scrollTop = scroller.scrollHeight);
     toBottom();
+    // Photos have no height until they load; stay at the newest message meanwhile.
+    let settling = true;
+    setTimeout(() => (settling = false), 3000);
+    scroller?.addEventListener('wheel', () => (settling = false), { passive: true, once: true });
+    scroller?.addEventListener('touchmove', () => (settling = false), { passive: true, once: true });
+    scroller?.addEventListener('load', () => settling && toBottom(), true);
 
     // Replace only the rows that changed, so playing audio and selected text survive.
     const sources = new WeakMap();
+    // Note the server's HTML before the voice players add to it.
+    document.querySelectorAll('#list > *, #thread > *, #window > *').forEach((row) => sources.set(row, row.outerHTML));
+    if (scroller) setupVoices(scroller);
     const draw = (id, html) => {
         const element = document.getElementById(id);
         if (!element || html === null || last[id] === html) return false;
@@ -74,6 +143,7 @@ function startInbox() {
             }
         }
         while (cursor) removeCursor();
+        setupVoices(element);
         return changed;
     };
 
@@ -96,6 +166,9 @@ function startInbox() {
             draw('window', data.window);
             if (draw('thread', data.thread) && atBottom) toBottom();
             if (form) form.querySelector('fieldset').disabled = !data.canReply;
+            const badge = $('#unread');
+            badge.textContent = data.unread;
+            badge.hidden = !data.unread;
             document.title = data.unread ? `(${data.unread}) ${title}` : title;
             offline.hidden = true;
         } catch {
@@ -121,8 +194,19 @@ function startInbox() {
     const button = form.querySelector('[type=submit]');
     const picked = $('#picked');
 
-    image.addEventListener('change', () => {
-        picked.textContent = image.files[0]?.name ?? '';
+    const showPicked = () => {
+        const file = image.files[0];
+        const preview = picked.querySelector('img');
+        URL.revokeObjectURL(preview.src);
+        picked.hidden = !file;
+        if (!file) return preview.removeAttribute('src');
+        preview.src = URL.createObjectURL(file);
+        picked.querySelector('span').textContent = file.name;
+    };
+    image.addEventListener('change', showPicked);
+    picked.querySelector('button').addEventListener('click', () => {
+        image.value = '';
+        showPicked();
     });
 
     body.addEventListener('keydown', (event) => {
@@ -135,23 +219,25 @@ function startInbox() {
     // Shown at once; the next refresh swaps it for the saved message.
     const showPending = (text, file) => {
         const row = document.createElement('article');
-        row.className = 'flex flex-col items-end opacity-60';
-        const bubble = document.createElement('div');
-        bubble.className = 'max-w-[80%] rounded-lg bg-brand px-3 py-2 whitespace-pre-wrap text-white wrap-anywhere';
+        row.className = 'flex flex-col items-end gap-1 opacity-60';
         if (file?.type.startsWith('image/')) {
             const preview = new Image();
-            preview.className = 'max-h-72 rounded';
+            preview.className = 'max-h-80 max-w-[85%] rounded-2xl sm:max-w-[70%]';
+            preview.alt = 'পাঠানো হচ্ছে এমন ছবি';
             preview.onload = toBottom;
             preview.src = URL.createObjectURL(file);
-            bubble.append(preview);
-        } else if (file) {
-            bubble.append('🎤 ভয়েস');
+            row.append(preview);
         }
-        if (text) bubble.append(text);
+        if (text) {
+            const bubble = document.createElement('p');
+            bubble.className = 'bubble bubble-mine whitespace-pre-wrap';
+            bubble.textContent = text;
+            row.append(bubble);
+        }
         const state = document.createElement('p');
-        state.className = 'mt-0.5 text-xs text-soft';
-        state.textContent = 'পাঠানো হচ্ছে';
-        row.append(bubble, state);
+        state.className = 'px-1 text-xs text-soft';
+        state.textContent = file?.type.startsWith('audio/') ? 'ভয়েস পাঠানো হচ্ছে' : 'পাঠানো হচ্ছে';
+        row.append(state);
         $('#thread').append(row);
         toBottom();
         return row;
@@ -200,7 +286,7 @@ function startInbox() {
         // Clear at once so the next message can be typed while this one is sent.
         body.value = '';
         image.value = '';
-        picked.textContent = '';
+        showPicked();
         body.focus();
         if (!(await send(text, 'image', file)) && !body.value) {
             body.value = text;

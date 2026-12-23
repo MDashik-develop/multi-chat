@@ -1,4 +1,4 @@
-@php($card = 'scroll-mt-4 rounded-lg border border-line bg-white p-5 sm:p-6')
+@php($card = 'scroll-mt-4 rounded-lg border border-line bg-surface p-5 sm:p-6')
 <x-layout title="গাইড">
     <main class="min-h-0 flex-1 overflow-y-auto">
         <div class="mx-auto max-w-3xl space-y-6 p-4 pb-16 sm:p-6">
@@ -22,7 +22,7 @@
                         <li>এই সাইটের <code>https://</code> ঠিকানা</li>
                     </ul>
                 </div>
-                <p class="mt-4 rounded-md bg-red-50 px-4 py-3 text-red-800">App Secret আর Access Token পাসওয়ার্ডের মতোই গোপন। কাউকে দেবেন না, স্ক্রিনশটেও ঢেকে রাখুন।</p>
+                <p class="mt-4 rounded-md bg-danger-soft px-4 py-3 text-danger">App Secret আর Access Token পাসওয়ার্ডের মতোই গোপন। কাউকে দেবেন না, স্ক্রিনশটেও ঢেকে রাখুন।</p>
             </section>
 
             <section id="app" class="{{ $card }}">
@@ -184,7 +184,7 @@
                 <ol class="steps">
                     <x-step title="নাম ও ইমেইল দিন">
                         <p><a href="{{ route('settings') }}#app">সেটিংসের Meta অ্যাপ অংশে</a> ব্যবসা বা মালিকের নাম আর যোগাযোগের ইমেইল সেভ করুন। নিচের পেজ দুটোতে এগুলো দেখাবে।</p>
-                        @unless ($hasContact)<p class="font-semibold text-red-700">এখনো দেওয়া হয়নি।</p>@endunless
+                        @unless ($hasContact)<p class="font-semibold text-danger">এখনো দেওয়া হয়নি।</p>@endunless
                     </x-step>
                     <x-step title="দুইটা লিংক Meta-তে বসান">
                         <p><b>App settings &gt; Basic</b>-এ এগুলো দিয়ে <b>Save changes</b> চাপুন। Data deletion-এ দুইটা অপশন থাকলে instructions URL-টা নিন।</p>
@@ -208,7 +208,7 @@
                 <div class="guide-text space-y-3">
                     <p>আসল কাস্টমার আসার আগে এগুলো মিলিয়ে নিন:</p>
                     <ul>
-                        <li>সার্ভারের <code>.env</code>-এ <code>APP_ENV=production</code> ও <code>APP_DEBUG=false</code>, তারপর <code>php artisan config:clear</code>@if (config('app.debug'))<b class="text-red-700"> (এখন debug চালু আছে, বন্ধ করুন)</b>@endif</li>
+                        <li>সার্ভারের <code>.env</code>-এ <code>APP_ENV=production</code> ও <code>APP_DEBUG=false</code>, তারপর <code>php artisan config:clear</code>@if (config('app.debug'))<b class="text-danger"> (এখন debug চালু আছে, বন্ধ করুন)</b>@endif</li>
                         <li>সব admin-এর শক্ত পাসওয়ার্ড</li>
                         <li>ডাটাবেস, <code>storage/app/private</code> আর <code>.env</code>-এর নিয়মিত ব্যাকআপ। <code>APP_KEY</code> হারালে সেভ করা token আর পড়া যাবে না</li>
                     </ul>
