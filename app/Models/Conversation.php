@@ -23,6 +23,7 @@ class Conversation extends Model
             'last_inbound_at' => 'datetime',
             'last_message_at' => 'datetime',
             'ordered_at' => 'datetime',
+            'profile_checked_at' => 'datetime',
         ];
     }
 
@@ -34,6 +35,13 @@ class Conversation extends Model
     public function assignee(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_to');
+    }
+
+    /** Names and pictures change, so they are looked up again after a week. WhatsApp offers no lookup. */
+    public function needsProfile(): bool
+    {
+        return ! $this->is_demo && $this->channel !== Channel::WhatsApp
+            && ($this->profile_checked_at === null || $this->profile_checked_at->lt(now()->subWeek()));
     }
 
     public function displayName(): string

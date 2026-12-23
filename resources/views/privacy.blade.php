@@ -6,7 +6,7 @@
     <p>When you message us, Meta sends us:</p>
     <ul>
         <li>your messages, and any photos, voice messages, videos or files you attach</li>
-        <li>your name and username, where available, and an ID that identifies you on that service</li>
+        <li>your name, username and profile picture, where available, and an ID that identifies you on that service</li>
         <li>your phone number, if you write to us on WhatsApp and it is shared with us</li>
         <li>when messages were sent, delivered and read</li>
     </ul>

@@ -2,6 +2,7 @@
 
 namespace App\Channels;
 
+use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Setting;
 use Illuminate\Http\Client\ConnectionException;
@@ -73,6 +74,22 @@ abstract class MetaDriver implements ChannelDriver
         };
 
         return "{$hint} ({$code}: {$detail})";
+    }
+
+    /**
+     * Asks for the picture too, and settles for the names if Meta refuses it.
+     *
+     * @return array<string, mixed>
+     */
+    protected function profileFields(Conversation $conversation, string $names): array
+    {
+        $fetch = fn (string $fields): array => $this->call(fn ($http) => $http->get('/'.$conversation->external_id, ['fields' => $fields]));
+
+        try {
+            return $fetch($names.',profile_pic');
+        } catch (ChannelException) {
+            return $fetch($names);
+        }
     }
 
     /** Messenger and Instagram fetch images themselves, so they need a public link. */

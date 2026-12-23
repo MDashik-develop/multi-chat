@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AvatarController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\InboxController;
@@ -27,6 +28,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/chat/{conversation}', [InboxController::class, 'show'])->name('chat');
     Route::post('/chat/{conversation}/messages', [InboxController::class, 'send'])->name('chat.send');
     Route::patch('/chat/{conversation}', [InboxController::class, 'update'])->name('chat.update');
+    Route::get('/avatar/{conversation}', AvatarController::class)->name('avatar');
     Route::get('/media/{message}', [MediaController::class, 'show'])->name('media');
 
     Route::middleware('can:admin')->group(function () {

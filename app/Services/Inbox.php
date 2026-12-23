@@ -30,7 +30,9 @@ class Inbox
 
         if (! $conversation->wasRecentlyCreated) {
             $conversation->update($attributes);
-        } elseif (! $conversation->is_demo && $channel !== Channel::WhatsApp) {
+        }
+
+        if ($conversation->needsProfile()) {
             FetchProfile::dispatch($conversation)->afterCommit();
         }
 

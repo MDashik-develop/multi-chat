@@ -47,9 +47,12 @@ class MessengerDriver extends MetaDriver
 
     public function profile(Conversation $conversation): array
     {
-        $data = $this->call(fn ($http) => $http->get('/'.$conversation->external_id, ['fields' => 'first_name,last_name']));
+        $data = $this->profileFields($conversation, 'first_name,last_name');
 
-        return ['name' => trim(($data['first_name'] ?? '').' '.($data['last_name'] ?? '')) ?: null];
+        return [
+            'name' => trim(($data['first_name'] ?? '').' '.($data['last_name'] ?? '')) ?: null,
+            'picture' => $data['profile_pic'] ?? null,
+        ];
     }
 
     public function test(): string

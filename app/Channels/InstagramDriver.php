@@ -51,9 +51,9 @@ class InstagramDriver extends MetaDriver
 
     public function profile(Conversation $conversation): array
     {
-        $data = $this->call(fn ($http) => $http->get('/'.$conversation->external_id, ['fields' => 'name,username']));
+        $data = $this->profileFields($conversation, 'name,username');
 
-        return ['name' => $data['name'] ?? null, 'username' => $data['username'] ?? null];
+        return ['name' => $data['name'] ?? null, 'username' => $data['username'] ?? null, 'picture' => $data['profile_pic'] ?? null];
     }
 
     private function accountId(): string

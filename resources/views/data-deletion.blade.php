@@ -13,7 +13,7 @@
     </ol>
 
     <h2>What we delete</h2>
-    <p>We permanently delete your messages, attachments, name, username, phone number and our notes from the inbox. Copies held by Facebook, Instagram or WhatsApp stay in your own account, and you can delete them there.</p>
+    <p>We permanently delete your messages, attachments, name, username, profile picture, phone number and our notes from the inbox. Copies held by Facebook, Instagram or WhatsApp stay in your own account, and you can delete them there.</p>
     <p>If you message us again later, a new conversation is created.</p>
 
     <section lang="bn" class="space-y-4 border-t border-line pt-6">
