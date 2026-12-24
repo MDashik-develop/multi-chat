@@ -6,6 +6,7 @@ use App\Enums\ParameterType;
 use App\Models\AiApi;
 use App\Services\AiApiClient;
 use App\Services\AiException;
+use App\Services\AiImages;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -58,7 +59,8 @@ class AiApiController extends Controller
         $back = redirect()->to(route('ai.apis.edit', $api).'#test')->withInput();
 
         try {
-            $result = $client->call($api, $data['values'] ?? []);
+            $raw = $client->fetch($api, $data['values'] ?? []);
+            $result = $client->present($api, $raw, new AiImages);
         } catch (AiException $e) {
             return $back->withErrors(['test' => $e->getMessage()]);
         }
@@ -66,7 +68,7 @@ class AiApiController extends Controller
         $readable = json_encode(json_decode($result), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         // A very long result was cut, and is no longer valid JSON.
-        return $back->with('result', $readable === 'null' ? $result : $readable);
+        return $back->with('result', $readable === 'null' ? $result : $readable)->with('found', $client->fieldsIn($raw));
     }
 
     /** @return array<string, mixed> */
@@ -84,6 +86,10 @@ class AiApiController extends Controller
             'parameters.*.meaning' => 'nullable|required_unless:parameters.*.type,fixed|string|max:500',
             'parameters.*.choices' => 'nullable|required_if:parameters.*.type,choice|string|max:1000',
             'parameters.*.value' => 'nullable|required_if:parameters.*.type,fixed|string|max:1000',
+            'fields' => 'array|max:60',
+            'fields.*.path' => ['required', 'string', 'max:200', 'regex:/^[^\s.]+(\.[^\s.]+)*$/', 'distinct'],
+            'fields.*.kind' => 'required|in:data,image',
+            'fields.*.meaning' => 'required|string|max:300',
         ], [
             'url.*' => 'URL https:// দিয়ে শুরু হবে, আর ? চিহ্নের পরের অংশ থাকবে না। ওগুলো নিচে query হিসেবে যোগ করুন।',
             'header_name.*' => 'Header-এর নাম দিন, যেমন Authorization।',
@@ -91,6 +97,9 @@ class AiApiController extends Controller
             'parameters.*.name.*' => 'প্রতিটা query-র নাম দিন, ইংরেজিতে আর ফাঁকা জায়গা ছাড়া।',
             'parameters.*.meaning.*' => 'প্রতিটা query-র মানে লিখুন, না হলে AI বুঝবে না কখন কী বসাতে হবে।',
             'parameters.*.choices.*' => 'তালিকার মানগুলো কমা দিয়ে লিখুন।',
+            'fields.*.path.distinct' => 'একই তথ্য দুইবার আছে।',
+            'fields.*.path.*' => 'তথ্যের নাম লিখুন, যেমন data.*.title',
+            'fields.*.meaning.*' => 'প্রতিটা তথ্যের মানে লিখুন, যেমন: প্রোডাক্টের নাম।',
             'parameters.*.value.*' => 'সবসময় একই মান হলে মানটা লিখুন।',
         ]);
 
@@ -111,6 +120,7 @@ class AiApiController extends Controller
 
         return [
             ...$data,
+            'fields' => array_values($data['fields'] ?? []) ?: null,
             'header_name' => $data['header_name'] ?? null,
             'header_value' => $data['header_value'] ?? null,
             'is_active' => $request->boolean('is_active'),

@@ -67,7 +67,16 @@
                 </footer>
             </div>
         </nav>
-        <div class="flex min-w-0 flex-1 flex-col">{{ $slot }}</div>
+        <div class="flex min-w-0 flex-1 flex-col">
+            @if ($databaseIsBehind)
+                <form method="post" action="{{ route('database.update') }}" class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 bg-warn-soft px-4 py-2.5 text-warn">
+                    @csrf
+                    <p class="min-w-0 flex-1 basis-60">নতুন version-এর জন্য ডাটাবেস আপডেট বাকি। এটা না করলে কিছু ফিচার কাজ করবে না। আপনার তথ্য মুছবে না।</p>
+                    <button class="btn">ডাটাবেস আপডেট করুন</button>
+                </form>
+            @endif
+            {{ $slot }}
+        </div>
     </div>
 @else
     {{ $slot }}

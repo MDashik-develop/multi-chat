@@ -53,3 +53,32 @@ export function setupApiForm() {
     url.addEventListener('paste', () => setTimeout(split));
     url.addEventListener('change', split);
 }
+
+/** The rows that say what the parts of an API's answer mean. */
+export function setupFieldRows() {
+    const list = document.querySelector('#field-rows');
+    const template = document.querySelector('#field-template');
+    let next = list.children.length;
+    const field = (row, name) => row.querySelector(`[name$="[${name}]"]`);
+
+    const add = (path = '', kind = 'data') => {
+        const holder = document.createElement('ul');
+        holder.innerHTML = template.innerHTML.replaceAll('__i__', next++);
+        const row = holder.firstElementChild;
+        field(row, 'path').value = path;
+        field(row, 'kind').value = kind;
+        list.append(row);
+        field(row, path ? 'meaning' : 'path').focus();
+    };
+
+    document.querySelector('#add-field').addEventListener('click', () => add());
+    list.addEventListener('click', (event) => event.target.closest('[data-field-remove]')?.closest('li').remove());
+
+    document.querySelector('#found')?.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-add-field]');
+        if (!button) return;
+        const existing = [...list.children].find((row) => field(row, 'path').value === button.dataset.addField);
+        if (existing) field(existing, 'meaning').focus();
+        else add(button.dataset.addField, button.dataset.kind);
+    });
+}

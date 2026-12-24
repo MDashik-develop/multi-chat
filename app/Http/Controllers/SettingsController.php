@@ -8,9 +8,12 @@ use App\Channels\WhatsAppDriver;
 use App\Enums\Channel;
 use App\Models\Conversation;
 use App\Models\Setting;
+use App\Services\DatabaseUpdate;
 use App\Services\SettingFields;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Throwable;
 
 class SettingsController extends Controller
 {
@@ -31,6 +34,19 @@ class SettingsController extends Controller
             'connected' => collect(Channel::cases())->mapWithKeys(fn ($c) => [$c->value => $saved->get('connected_'.$c->value)]),
             'demoCount' => Conversation::where('is_demo', true)->count(),
         ]);
+    }
+
+    public function updateDatabase(DatabaseUpdate $update): RedirectResponse
+    {
+        try {
+            $update->run();
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()->withErrors(['database' => 'ডাটাবেস আপডেট হয়নি: '.Str::limit($e->getMessage(), 300)]);
+        }
+
+        return back()->with('ok', 'ডাটাবেস আপডেট হয়েছে।');
     }
 
     public function guide()

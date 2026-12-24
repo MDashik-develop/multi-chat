@@ -133,6 +133,7 @@
                 @if (session()->has('answer'))
                     <div role="status" class="mt-4 space-y-2 rounded-lg bg-ground p-4">
                         <p class="bubble bubble-mine w-fit whitespace-pre-wrap">{{ session('answer') ?: 'এখানে উত্তর দেওয়ার দরকার নেই, তাই AI কিছু পাঠাত না।' }}</p>
+                        @if (session('images'))<div class="flex flex-wrap gap-2">@foreach (session('images') as $image)<img class="h-32 rounded-lg" src="{{ $image }}" alt="AI এই ছবিটা পাঠাত" referrerpolicy="no-referrer">@endforeach</div>@endif
                         @foreach (session('lookups', []) as $lookup)<p class="flex items-center gap-2 text-sm text-soft"><x-icon name="search" class="size-4" />AI খুঁজেছে: {{ $lookup }}</p>@endforeach
                         @if (session('needsPerson'))<p class="text-sm text-warn">AI নিশ্চিত নয়। আসল চ্যাটে এটা স্টাফের কাছে যেত।</p>@endif
                     </div>
@@ -154,7 +155,8 @@
                     <li>AI শুধু উত্তরের লেখাটা দেয়। Facebook, Instagram বা WhatsApp-এর token সে পায় না, পাঠায় {{ config('app.name') }}।</li>
                     <li>না পারলে বা কাস্টমার মানুষ চাইলে থেমে যায়, তালিকায় “মানুষ দরকার” দেখায়।</li>
                     <li>আপনি নিজে রিপ্লাই দিলে সেই চ্যাটে AI থেমে যায়। চ্যাটের উপরের AI আইকনে চেপে আবার চালু করা যায়।</li>
-                    <li>ছবি আর ভয়েস এখনো বোঝে না, সেগুলো মানুষের জন্য রেখে দেয়।</li>
+                    <li>প্রোডাক্টের API-তে ছবি থাকলে কাস্টমারকে সেই ছবি পাঠাতে পারে, একবারে সর্বোচ্চ ৩টা।</li>
+                    <li>কাস্টমারের পাঠানো ছবি আর ভয়েস এখনো বোঝে না, সেগুলো মানুষের জন্য রেখে দেয়।</li>
                 </ul>
             </section>
         </div>

@@ -44,6 +44,8 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         Route::post('/settings/whatsapp/register', [SettingsController::class, 'registerNumber'])->name('settings.register');
 
+        Route::post('/update-database', [SettingsController::class, 'updateDatabase'])->name('database.update');
+
         Route::get('/ai', [AiController::class, 'edit'])->name('ai');
         Route::put('/ai', [AiController::class, 'update'])->name('ai.update');
         Route::post('/ai/try', [AiController::class, 'tryOut'])->middleware('throttle:20,1')->name('ai.try');

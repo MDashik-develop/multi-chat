@@ -4,7 +4,7 @@ import '@fontsource/hind-siliguri/latin-400.css';
 import '@fontsource/hind-siliguri/latin-600.css';
 
 import { compressImage, startRecording } from './media';
-import { setupApiForm } from './api-form';
+import { setupApiForm, setupFieldRows } from './api-form';
 import { setupVoices } from './voice';
 
 const $ = (selector) => document.querySelector(selector);
@@ -86,7 +86,10 @@ document.querySelectorAll('[data-toggle]').forEach((button) => {
     });
 });
 
-if ($('#api-form')) setupApiForm();
+if ($('#api-form')) {
+    setupApiForm();
+    setupFieldRows();
+}
 if (inbox) startInbox();
 
 function startInbox() {

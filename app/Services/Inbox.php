@@ -109,6 +109,15 @@ class Inbox
             fn ($driver, $message) => $driver->sendText($conversation, $text));
     }
 
+    public function sendAiImage(Conversation $conversation, string $jpeg): Message
+    {
+        $path = 'media/'.$conversation->id.'/'.Str::uuid().'.jpg';
+        Storage::put($path, $jpeg);
+
+        return $this->send($conversation, null, ['type' => 'image', 'media_mime' => 'image/jpeg', 'media_path' => $path, 'is_ai' => true],
+            fn ($driver, $message) => $driver->sendImage($conversation, $message));
+    }
+
     public function sendImage(Conversation $conversation, User $user, UploadedFile $image): Message
     {
         $content = [

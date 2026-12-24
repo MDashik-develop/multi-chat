@@ -10,6 +10,7 @@ use App\Services\AiAnswer;
 use App\Services\AiAssistant;
 use App\Services\AiException;
 use App\Services\Inbox;
+use App\Services\ProductPhoto;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
@@ -31,23 +32,23 @@ class ReplyWithAi implements ShouldQueue
 
     public function __construct(public Message $message) {}
 
-    public function handle(AiAssistant $assistant, Inbox $inbox): void
+    public function handle(AiAssistant $assistant, Inbox $inbox, ProductPhoto $photos): void
     {
         $conversation = $this->message->conversation;
         // Stays visible if the process dies before the outcome is noted.
         $this->note($conversation, 'শুরু হয়েছিল, কিন্তু শেষ হয়নি');
 
-        $this->note($conversation, $this->answer($assistant, $inbox, $conversation));
+        $this->note($conversation, $this->answer($assistant, $inbox, $photos, $conversation));
     }
 
     /** @return string What happened, for the admin */
-    private function answer(AiAssistant $assistant, Inbox $inbox, Conversation $conversation): string
+    private function answer(AiAssistant $assistant, Inbox $inbox, ProductPhoto $photos, Conversation $conversation): string
     {
         if ($reason = $this->reasonToSkip($assistant, $conversation)) {
             return $reason;
         }
 
-        if ($conversation->messages()->where('is_ai', true)->where('sent_at', '>', now()->subHour())->count() >= self::MAX_PER_HOUR) {
+        if ($conversation->messages()->where('is_ai', true)->where('type', 'text')->where('sent_at', '>', now()->subHour())->count() >= self::MAX_PER_HOUR) {
             $conversation->update(['ai_status' => 'handoff']);
 
             return 'এক ঘণ্টায় '.self::MAX_PER_HOUR.'টা উত্তর হয়ে গেছে, তাই স্টাফকে দিয়েছে';
@@ -61,9 +62,11 @@ class ReplyWithAi implements ShouldQueue
             return 'উত্তর লিখতে পারেনি: '.$e->getMessage();
         }
 
+        $pictures = array_filter(array_map($photos->fetch(...), $answer->images));
+
         // Writing took seconds. Look again before sending, one job at a time per chat.
-        return Cache::lock('ai-reply:'.$conversation->id, 60)->block(20, fn (): string => $this->reasonToSkip($assistant, $conversation->refresh())
-            ?? $this->deliver($inbox, $conversation, $answer));
+        return Cache::lock('ai-reply:'.$conversation->id, 120)->block(20, fn (): string => $this->reasonToSkip($assistant, $conversation->refresh())
+            ?? $this->deliver($inbox, $conversation, $answer, $pictures));
     }
 
     /** Null while an answer is wanted. */
@@ -85,9 +88,20 @@ class ReplyWithAi implements ShouldQueue
         Setting::put('ai_last_run', now(config('app.display_timezone'))->format('d/m/Y g:i:s A').', '.$conversation->displayName().' ('.$conversation->channel->label().'): '.$outcome);
     }
 
-    private function deliver(Inbox $inbox, Conversation $conversation, AiAnswer $answer): string
+    /** @param array<int, string> $pictures JPEG contents */
+    private function deliver(Inbox $inbox, Conversation $conversation, AiAnswer $answer, array $pictures): string
     {
-        $needsPerson = $answer->needsPerson || $conversation->channel->textProblem($answer->text) !== null;
+        // A promised picture that is missing needs a person as much as a missing answer.
+        $needsPerson = $answer->needsPerson || $conversation->channel->textProblem($answer->text) !== null || count($pictures) < count($answer->images);
+
+        // Pictures first, so the chat ends with the text and its question.
+        foreach ($pictures as $picture) {
+            try {
+                $needsPerson = $inbox->sendAiImage($conversation, $picture)->status === 'failed' || $needsPerson;
+            } catch (ChannelException) {
+                $needsPerson = true;
+            }
+        }
 
         if ($answer->text !== '' && $conversation->channel->textProblem($answer->text) === null) {
             try {
@@ -106,6 +120,6 @@ class ReplyWithAi implements ShouldQueue
 
         $inbox->markRead($conversation->refresh());
 
-        return $answer->text === '' ? 'উত্তর দেওয়ার দরকার মনে করেনি' : 'উত্তর দিয়েছে';
+        return $answer->text === '' && $pictures === [] ? 'উত্তর দেওয়ার দরকার মনে করেনি' : 'উত্তর দিয়েছে';
     }
 }

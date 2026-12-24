@@ -36,6 +36,19 @@
                     <template id="parameter-template"><x-parameter-row index="__i__" /></template>
                 </section>
 
+                <section id="fields" class="{{ $panel }}">
+                    <h2 class="text-xl font-semibold">উত্তরে কোনটার মানে কী <span class="text-base font-normal text-soft">(ঐচ্ছিক)</span></h2>
+                    <p class="mb-4 text-soft">যেমন title মানে প্রোডাক্টের নাম। এখানে কিছু দিলে <b>AI শুধু এগুলোই দেখবে</b>, বাকি সব লুকানো থাকবে। কিছু না দিলে কেনা দাম বাদে সব দেখবে।</p>
+                    <ul id="field-rows" class="space-y-3">
+                        @foreach (old('fields', $api->fields ?? []) as $i => $row)<x-field-row :index="$i" :row="$row" />@endforeach
+                    </ul>
+                    <button type="button" id="add-field" class="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-brand/60 py-3 font-semibold text-brand hover:bg-brand/8">
+                        <svg class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>তথ্য যোগ করুন
+                    </button>
+                    <template id="field-template"><x-field-row index="__i__" /></template>
+                    <p class="mt-3 text-sm text-soft">নাম মনে না থাকলে নিচের <a class="text-brand underline" href="#test">চালিয়ে দেখুন</a> চাপুন। যা যা পাওয়া যায় তার তালিকা আসবে, সেখান থেকে এক চাপে যোগ করা যাবে।</p>
+                </section>
+
                 <section class="{{ $panel }} space-y-4">
                     <details class="fix" @if ($api->header_name || $errors->hasAny(['header_name', 'header_value'])) open @endif>
                         <summary class="flex list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
@@ -57,7 +70,7 @@
             @if ($api->exists)
                 <section id="test" class="{{ $panel }}">
                     <h2 class="text-xl font-semibold">চালিয়ে দেখুন</h2>
-                    <p class="mb-4 text-soft">AI যা পাবে হুবহু সেটাই দেখাবে। বদলালে আগে উপরে সেভ করে নিন।</p>
+                    <p class="mb-4 text-soft">API ঠিকমতো কাজ করছে কি না আর AI কী দেখবে, দেখে নিন। বদলালে আগে উপরে সেভ করে নিন।</p>
                     <form method="post" action="{{ route('ai.apis.test', $api) }}" class="grid items-end gap-3 sm:grid-cols-2">
                         @csrf
                         @foreach ($api->askable() as $key => $parameter)
@@ -73,6 +86,22 @@
                         @endforeach
                         <div><button class="btn">চালান</button></div>
                     </form>
+                    @if (session('found'))
+                        <div class="mt-5">
+                            <h3 class="font-semibold">API যা যা দেয়</h3>
+                            <p class="text-sm text-soft">দরকারিগুলোর পাশে + চাপুন, উপরে মানে লিখে সেভ করুন। প্রোডাক্টের ছবির জন্য বড় সাইজের একটাই নিন, যেমন large।</p>
+                            <ul id="found" class="mt-3 max-h-96 divide-y divide-line overflow-y-auto rounded-lg border border-line">
+                                @foreach (session('found') as $field)
+                                    <li class="flex items-center gap-3 px-3 py-2">
+                                        <span class="min-w-0 flex-1"><span class="block truncate font-mono text-sm">{{ $field['path'] }}</span><span class="block truncate text-sm text-soft">{{ $field['sample'] }}</span></span>
+                                        @if ($field['isCost'])<span class="shrink-0 rounded-full bg-danger-soft px-2 text-xs text-danger">কেনা দাম, দেবেন না</span>
+                                        @else<button type="button" class="icon-btn text-xl text-brand" data-add-field="{{ $field['path'] }}" data-kind="{{ $field['kind'] }}" aria-label="{{ $field['path'] }} যোগ করুন" title="যোগ করুন">+</button>@endif
+                                    </li>
+                                @endforeach
+                            </ul>
+                            <h3 class="mt-5 font-semibold">AI যা দেখবে</h3>
+                        </div>
+                    @endif
                     @if (session('result'))<pre role="status" class="mt-4 max-h-96 overflow-auto rounded-lg bg-ground p-4 text-sm whitespace-pre-wrap wrap-anywhere">{{ session('result') }}</pre>@endif
                 </section>
 
@@ -86,7 +115,7 @@
                 <h2 class="text-lg font-semibold">নিরাপদ রাখতে</h2>
                 <ul class="mt-2 list-disc space-y-1 pl-5 text-soft">
                     <li>AI শুধু খুঁজতে পারে (GET)। আপনার সাইটে কিছু বদলাতে, মুছতে বা অর্ডার করতে পারে না।</li>
-                    <li>API যা ফেরত দেয় তা AI কাস্টমারকে বলে দিতে পারে। কেনা দাম, লাভ বা অন্য কাস্টমারের তথ্য দেয় এমন API জুড়বেন না।</li>
+                    <li>API যা ফেরত দেয় তা AI কাস্টমারকে বলে দিতে পারে। কেনা দাম আর লাভ নিজে থেকেই লুকানো হয়, তবু উপরে শুধু দরকারি তথ্যগুলো বেছে দেওয়াই নিরাপদ। অন্য কাস্টমারের তথ্য দেয় এমন API জুড়বেন না।</li>
                 </ul>
             </section>
         </div>

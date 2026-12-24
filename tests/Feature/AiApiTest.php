@@ -2,17 +2,23 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Channel;
 use App\Models\AiApi;
 use App\Models\AiInstruction;
+use App\Models\Conversation;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\AiAnswer;
 use App\Services\AiApiClient;
 use App\Services\AiAssistant;
 use App\Services\AiException;
+use App\Services\AiImages;
+use App\Services\Inbox;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class AiApiTest extends TestCase
@@ -131,7 +137,7 @@ class AiApiTest extends TestCase
 
         foreach ([[], ['search' => 'x', 'size' => 'XXL'], ['search' => 'x', 'filter_max_price' => 'cheap']] as $arguments) {
             try {
-                app(AiApiClient::class)->call($api, $arguments);
+                app(AiApiClient::class)->call($api, $arguments, new AiImages);
                 $this->fail('Accepted '.json_encode($arguments));
             } catch (AiException) {
                 Http::assertNothingSent();
@@ -144,11 +150,11 @@ class AiApiTest extends TestCase
         $api = $this->api(['url' => 'https://shop.example/orders/{id}', 'parameters' => [$this->parameter('id')]]);
         Http::fake(['*' => fn () => Http::response(['ok' => true])]);
 
-        app(AiApiClient::class)->call($api, ['id' => '../admin?x=1']);
+        app(AiApiClient::class)->call($api, ['id' => '../admin?x=1'], new AiImages);
 
         Http::assertSent(fn ($request) => $request->url() === 'https://shop.example/orders/..%2Fadmin%3Fx%3D1');
         $this->expectException(AiException::class);
-        app(AiApiClient::class)->call($api, ['id' => '..']);
+        app(AiApiClient::class)->call($api, ['id' => '..'], new AiImages);
     }
 
     public function test_long_results_are_shortened_and_web_pages_refused(): void
@@ -158,23 +164,112 @@ class AiApiTest extends TestCase
             ->push(array_fill(0, 30, ['name' => '<b>Shirt</b>', 'text' => str_repeat('a', 5000), 'empty' => null]))
             ->push('<html>shop</html>')]);
 
-        $result = json_decode(app(AiApiClient::class)->call($api, ['search' => 'x']), true);
+        $result = json_decode(app(AiApiClient::class)->call($api, ['search' => 'x'], new AiImages), true);
         $this->assertSame([11, 'Shirt', '[20 more not shown]'], [count($result), $result[0]['name'], $result[10]]);
         $this->assertArrayNotHasKey('empty', $result[0]);
 
         $this->expectExceptionMessage('JSON');
-        app(AiApiClient::class)->call($api, ['search' => 'x']);
+        app(AiApiClient::class)->call($api, ['search' => 'x'], new AiImages);
+    }
+
+    /** @return array<string, mixed> Shaped like a real shop's answer */
+    private function shopAnswer(): array
+    {
+        return ['data' => [[
+            'title' => 'Check Shirt', 'buying_price' => 1250, 'selling_price' => 2250, 'shipping_cost' => 60,
+            'thumbnail_image' => ['urls' => ['large' => 'https://shop.example/large.webp', 'thumb' => 'https://shop.example/thumb.webp']],
+            'variants' => [['sku' => 'M', 'costPrice' => '1250.00', 'stock' => 4]],
+        ]], 'meta' => ['total' => 1]];
+    }
+
+    public function test_shops_costs_are_hidden_from_the_ai(): void
+    {
+        $result = app(AiApiClient::class)->present($this->api(), $this->shopAnswer(), new AiImages);
+
+        $this->assertStringNotContainsString('1250', $result);
+        $this->assertStringContainsString('2250', $result);
+        $this->assertStringContainsString('shipping_cost', $result);
+    }
+
+    public function test_described_fields_are_all_the_ai_sees_and_come_with_their_meaning(): void
+    {
+        $api = $this->api(['fields' => [
+            ['path' => 'data.*.title', 'kind' => 'data', 'meaning' => 'Product name'],
+            ['path' => 'data.*.variants.*.stock', 'kind' => 'data', 'meaning' => 'Pieces left'],
+            ['path' => 'data.*.thumbnail_image.urls.large', 'kind' => 'image', 'meaning' => 'Photo'],
+        ]]);
+        $client = app(AiApiClient::class);
+
+        $this->assertSame(
+            ['data' => [['title' => 'Check Shirt', 'thumbnail_image' => ['urls' => ['large' => 'img_1']], 'variants' => [['stock' => 4]]]]],
+            json_decode($client->present($api, $this->shopAnswer(), new AiImages), true),
+        );
+        $this->assertStringContainsString('data.*.title: Product name', $client->describe($api)['function']['description']);
+        $this->assertStringContainsString('Nothing found', $client->present($api, ['data' => []], new AiImages));
+    }
+
+    public function test_fields_of_an_answer_are_listed_once_with_a_sample(): void
+    {
+        $fields = collect(app(AiApiClient::class)->fieldsIn($this->shopAnswer()))->keyBy('path');
+
+        $this->assertSame('Check Shirt', $fields['data.*.title']['sample']);
+        $this->assertSame('image', $fields['data.*.thumbnail_image.urls.large']['kind']);
+        $this->assertTrue($fields['data.*.variants.*.costPrice']['isCost']);
+        $this->assertFalse($fields['data.*.shipping_cost']['isCost']);
+    }
+
+    private function answerWithPicture(string $image): Conversation
+    {
+        Storage::fake();
+        $api = $this->api();
+        foreach (['ai_enabled' => '1', 'ai_channels' => 'whatsapp', 'whatsapp_token' => 'wt', 'whatsapp_phone_number_id' => '111'] as $key => $value) {
+            Setting::put($key, $value);
+        }
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::sequence()->push($this->toolCall($api, ['search' => 'shirt']))
+                ->push(['choices' => [['message' => ['content' => 'এই যে শার্টটা, দাম ২২৫০ টাকা। [IMAGE: img_1] [IMAGE: img_9]']]]]),
+            'shop.example/api/*' => Http::response($this->shopAnswer()),
+            'shop.example/large.webp' => Http::response($image),
+            '*/111/media' => Http::response(['id' => 'M1']),
+            '*/111/messages' => fn () => Http::response(['messages' => [['id' => uniqid('w', true)]]]),
+        ]);
+        $inbox = app(Inbox::class);
+        $conversation = $inbox->conversation(Channel::WhatsApp, '88017', ['phone' => '88017']);
+        $inbox->record($conversation, 'in', 'in1', now(), ['type' => 'text', 'body' => 'শার্ট দেখান']);
+
+        return $conversation->refresh();
+    }
+
+    public function test_product_picture_is_sent_as_a_jpeg_before_the_text(): void
+    {
+        $conversation = $this->answerWithPicture(UploadedFile::fake()->image('shirt.webp', 2000, 1000)->getContent());
+
+        $sent = $conversation->messages()->where('direction', 'out')->orderBy('id')->get();
+        $this->assertSame([['image', null, 'sent'], ['text', 'এই যে শার্টটা, দাম ২২৫০ টাকা।', 'sent']], $sent->map(fn ($m) => [$m->type, $m->body, $m->status])->all());
+        $size = getimagesizefromstring(Storage::get($sent[0]->media_path));
+        $this->assertSame([1600, 800, 'image/jpeg'], [$size[0], $size[1], $size['mime']]);
+        $this->assertNull($conversation->ai_status);
+    }
+
+    public function test_unusable_picture_still_sends_the_text_and_calls_a_person(): void
+    {
+        $conversation = $this->answerWithPicture('<html>not a picture</html>');
+
+        $this->assertSame(['text'], $conversation->messages()->where('direction', 'out')->pluck('type')->all());
+        $this->assertSame('handoff', $conversation->ai_status);
     }
 
     public function test_admin_adds_edits_tests_and_deletes_an_api(): void
     {
         $this->actingAs(User::factory()->admin()->create());
         $form = ['name' => 'Shop', 'purpose' => 'Finds', 'url' => 'https://shop.example/api', 'header_name' => 'Authorization', 'header_value' => 'Bearer shop-secret', 'is_active' => 1,
-            'parameters' => [7 => ['name' => 'q', 'type' => 'text', 'meaning' => 'Words', 'required' => 1], 9 => ['name' => 'token', 'type' => 'fixed', 'value' => 'hidden-token']]];
+            'parameters' => [7 => ['name' => 'q', 'type' => 'text', 'meaning' => 'Words', 'required' => 1], 9 => ['name' => 'token', 'type' => 'fixed', 'value' => 'hidden-token']],
+            'fields' => [3 => ['path' => 'name', 'kind' => 'data', 'meaning' => 'Product name']]];
 
         $this->post('/ai/apis', $form)->assertSessionHasNoErrors();
         $api = AiApi::sole();
         $this->assertSame([['q', true], ['token', false]], array_map(fn ($row) => [$row['name'], $row['required']], $api->parameters));
+        $this->assertSame([['path' => 'name', 'kind' => 'data', 'meaning' => 'Product name']], $api->fields);
         $stored = json_encode(DB::table('ai_apis')->first());
         $this->assertStringNotContainsString('shop-secret', $stored);
         $this->assertStringNotContainsString('hidden-token', $stored);

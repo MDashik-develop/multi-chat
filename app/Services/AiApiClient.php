@@ -41,9 +41,16 @@ class AiApiClient
 
         return ['type' => 'function', 'function' => [
             'name' => $this->functionName($api),
-            'description' => "{$api->name}: {$api->purpose}",
+            'description' => "{$api->name}: {$api->purpose}".$this->legend($api),
             'parameters' => array_filter(['type' => 'object', 'properties' => (object) $properties, 'required' => $required]),
         ]];
+    }
+
+    private function legend(AiApi $api): string
+    {
+        $lines = array_map(fn (array $field): string => "- {$field['path']}: {$field['meaning']}".($field['kind'] === 'image' ? ' (a picture)' : ''), $api->fields ?? []);
+
+        return $lines === [] ? '' : "\nWhat the fields of the result mean (* stands for each item):\n".implode("\n", $lines);
     }
 
     public function functionName(AiApi $api): string
@@ -53,11 +60,20 @@ class AiApiClient
 
     /**
      * @param  array<string, mixed>  $arguments  Keyed as in AiApi::askable()
-     * @return string JSON, shortened to what an answer needs
      *
      * @throws AiException
      */
-    public function call(AiApi $api, array $arguments): string
+    public function call(AiApi $api, array $arguments, AiImages $images): string
+    {
+        return $this->present($api, $this->fetch($api, $arguments), $images);
+    }
+
+    /**
+     * @param  array<string, mixed>  $arguments
+     *
+     * @throws AiException
+     */
+    public function fetch(AiApi $api, array $arguments): mixed
     {
         [$url, $query] = $this->address($api, $arguments);
 
@@ -88,7 +104,88 @@ class AiApiClient
             throw new AiException("“{$api->name}” API থেকে JSON আসেনি। এটা হয়তো ওয়েবপেজের লিংক, API-র নয়।");
         }
 
-        return Str::limit((string) json_encode($this->shorten($data), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), self::MAX_RESULT, ' [cut]');
+        return $data;
+    }
+
+    /** What the AI gets to see: only the described fields, or everything but the shop's costs. */
+    public function present(AiApi $api, mixed $data, AiImages $images): string
+    {
+        $paths = array_column($api->fields ?? [], 'path');
+
+        if ($paths !== []) {
+            $data = $this->pick($data, $paths);
+        }
+
+        $short = $this->shorten($data, $images, hideCosts: $paths === []);
+
+        if ($short === [] || $short === null) {
+            return '{"result":"Nothing found"}';
+        }
+
+        return Str::limit((string) json_encode($short, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), self::MAX_RESULT, ' [cut]');
+    }
+
+    /**
+     * Every kind of value in a result, so the owner can pick from a list instead of typing paths.
+     *
+     * @return list<array{path: string, sample: string, kind: string, isCost: bool}>
+     */
+    public function fieldsIn(mixed $data): array
+    {
+        $found = [];
+        $walk = function (mixed $value, string $path) use (&$walk, &$found): void {
+            if (is_array($value)) {
+                foreach (array_is_list($value) ? array_slice($value, 0, 3) : $value as $key => $child) {
+                    $walk($child, $this->step($path, $value, $key));
+                }
+            } elseif ($path !== '' && $value !== null && $value !== '' && ! isset($found[$path])) {
+                $found[$path] = [
+                    'path' => $path,
+                    'sample' => Str::limit(is_bool($value) ? ($value ? 'true' : 'false') : Str::squish(strip_tags((string) $value)), 80),
+                    'kind' => AiImages::isImageUrl($value) ? 'image' : 'data',
+                    'isCost' => $this->isCost((string) Str::afterLast($path, '.')),
+                ];
+            }
+        };
+        $walk($data, '');
+
+        return array_slice(array_values($found), 0, 100);
+    }
+
+    /** "data" and item 3 of a list become "data.*". */
+    private function step(string $path, array $parent, int|string $key): string
+    {
+        return ltrim($path.'.'.(array_is_list($parent) ? '*' : $key), '.');
+    }
+
+    /** @param list<string> $paths */
+    private function pick(mixed $data, array $paths, string $path = ''): mixed
+    {
+        if (in_array($path, $paths, true)) {
+            return $data;
+        }
+
+        if (! is_array($data)) {
+            return null;
+        }
+
+        $picked = [];
+
+        foreach ($data as $key => $value) {
+            $part = $this->pick($value, $paths, $this->step($path, $data, $key));
+
+            if ($part !== null && $part !== []) {
+                $picked[$key] = $part;
+            }
+        }
+
+        return array_is_list($data) ? array_values($picked) : $picked;
+    }
+
+    /** What the shop paid is nobody else's business. Delivery and similar charges are not meant. */
+    private function isCost(string $key): bool
+    {
+        return preg_match('/^(buy|buying|cost|purchase|wholesale)(_price|_amount|_rate)?$|profit|margin/', Str::snake($key)) === 1;
     }
 
     /**
@@ -151,8 +248,12 @@ class AiApiClient
     }
 
     /** Shops return far more than an answer needs, and every word costs money. */
-    private function shorten(mixed $data): mixed
+    private function shorten(mixed $data, AiImages $images, bool $hideCosts): mixed
     {
+        if (AiImages::isImageUrl($data)) {
+            return $images->name($data);
+        }
+
         if (is_string($data)) {
             return Str::limit(Str::squish(strip_tags($data)), self::MAX_TEXT);
         }
@@ -168,7 +269,14 @@ class AiApiClient
             $data = array_slice($data, 0, self::MAX_ITEMS);
         }
 
-        $short = array_filter(array_map($this->shorten(...), $data), fn (mixed $value): bool => $value !== null && $value !== '');
+        if ($hideCosts) {
+            $data = array_filter($data, fn (int|string $key): bool => ! $this->isCost((string) $key), ARRAY_FILTER_USE_KEY);
+        }
+
+        $short = array_filter(
+            array_map(fn (mixed $value): mixed => $this->shorten($value, $images, $hideCosts), $data),
+            fn (mixed $value): bool => $value !== null && $value !== '' && $value !== [],
+        );
 
         return $left ? [...array_values($short), "[{$left} more not shown]"] : $short;
     }

@@ -11,18 +11,20 @@ use Illuminate\Database\Eloquent\Model;
  * An address of the owner's shop where the AI may look things up. Read only: it is
  * always called with GET.
  *
+ * @property list<array{path: string, kind: string, meaning: string}>|null $fields What parts of the result mean. When given, the AI sees nothing else.
+ *
  * @phpstan-type Parameter array{name: string, type: string, meaning: ?string, choices: ?string, value: ?string, required: bool}
  */
 class AiApi extends Model
 {
-    protected $fillable = ['name', 'purpose', 'url', 'header_name', 'header_value', 'parameters', 'is_active'];
+    protected $fillable = ['name', 'purpose', 'url', 'header_name', 'header_value', 'parameters', 'fields', 'is_active'];
 
     protected $hidden = ['header_value', 'parameters'];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return ['is_active' => 'boolean', 'fields' => 'array'];
     }
 
     protected function headerValue(): Attribute
