@@ -15,6 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class AiReplyTest extends TestCase
@@ -233,6 +234,74 @@ class AiReplyTest extends TestCase
         }
 
         $this->assertSame(1, $this->sentToCustomer());
+    }
+
+    /** A voice message whose file has already arrived. */
+    private function receiveVoice(string $mime = 'audio/ogg'): Conversation
+    {
+        Storage::fake();
+        Storage::put('media/voice', 'sound');
+
+        return $this->receive('', content: ['type' => 'audio', 'body' => null, 'media_path' => 'media/voice', 'media_mime' => $mime]);
+    }
+
+    private function fakeGeminiVoice(string $heard): void
+    {
+        Http::fake([
+            '*:generateContent' => Http::response(['candidates' => [['content' => ['parts' => [['text' => 'thinking', 'thought' => true], ['text' => $heard]]]]]]),
+            '*/chat/completions' => Http::response(['choices' => [['message' => ['content' => 'দাম ৭৫০ টাকা।']]]]),
+            'graph.facebook.com/*' => fn () => Http::response(['message_id' => uniqid('m', true)]),
+        ]);
+    }
+
+    public function test_voice_message_is_written_down_and_answered(): void
+    {
+        $this->fakeGeminiVoice('নেভি শার্টের দাম কত?');
+
+        $conversation = $this->receiveVoice('video/mp4');
+
+        $this->assertSame('নেভি শার্টের দাম কত?', $conversation->messages()->where('direction', 'in')->sole()->transcript);
+        $this->assertSame('দাম ৭৫০ টাকা।', $conversation->messages()->where('direction', 'out')->sole()->body);
+        Http::assertSent(fn ($request) => $request->url() === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent'
+            && $request->hasHeader('x-goog-api-key', 'gem-key') && ! $request->hasHeader('Authorization')
+            && $request['contents'][0]['parts'][1]['inline_data'] === ['mime_type' => 'audio/m4a', 'data' => base64_encode('sound')]);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/chat/completions') && $request['messages'][1]['content'] === '[voice message] নেভি শার্টের দাম কত?');
+        $this->actingAs(User::factory()->create())->get(route('chat', $conversation))->assertSee('নেভি শার্টের দাম কত?');
+    }
+
+    public function test_unclear_voice_is_marked_so_the_ai_can_ask_again(): void
+    {
+        $this->fakeGeminiVoice('[UNCLEAR]');
+
+        $this->receiveVoice();
+
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/chat/completions') && $request['messages'][1]['content'] === '[unclear voice message]');
+    }
+
+    public function test_gpt_writes_voice_down_too(): void
+    {
+        Setting::put('ai_provider', 'gpt');
+        Setting::put('ai_gpt_key', 'gpt-key');
+        Http::fake([
+            'api.openai.com/v1/audio/transcriptions' => Http::response(['text' => 'দাম কত?']),
+            'api.openai.com/v1/chat/completions' => Http::response(['choices' => [['message' => ['content' => 'জি']]]]),
+            'graph.facebook.com/*' => Http::response(['message_id' => 'm1']),
+        ]);
+
+        $conversation = $this->receiveVoice();
+
+        $this->assertSame('দাম কত?', $conversation->messages()->where('direction', 'in')->sole()->transcript);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/audio/transcriptions') && $request->hasFile('file', 'sound', 'voice.ogg'));
+    }
+
+    public function test_voice_that_cannot_be_heard_goes_to_the_ai_as_a_marker(): void
+    {
+        $this->fakeGeminiVoice('unused');
+
+        $conversation = $this->receiveVoice('audio/AMR');
+
+        $this->assertNull($conversation->messages()->where('direction', 'in')->sole()->transcript);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/chat/completions') && $request['messages'][1]['content'] === '[voice message]');
     }
 
     public function test_photo_reaches_the_ai_only_as_a_marker(): void

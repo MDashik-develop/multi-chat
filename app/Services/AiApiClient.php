@@ -107,7 +107,7 @@ class AiApiClient
         return $data;
     }
 
-    /** What the AI gets to see: only the described fields, or everything but the shop's costs. */
+    /** What the AI gets to see: the described fields, or everything. */
     public function present(AiApi $api, mixed $data, AiImages $images): string
     {
         $paths = array_column($api->fields ?? [], 'path');
@@ -116,7 +116,7 @@ class AiApiClient
             $data = $this->pick($data, $paths);
         }
 
-        $short = $this->shorten($data, $images, hideCosts: $paths === []);
+        $short = $this->shorten($data, $images);
 
         if ($short === [] || $short === null) {
             return '{"result":"Nothing found"}';
@@ -128,7 +128,7 @@ class AiApiClient
     /**
      * Every kind of value in a result, so the owner can pick from a list instead of typing paths.
      *
-     * @return list<array{path: string, sample: string, kind: string, isCost: bool}>
+     * @return list<array{path: string, sample: string, kind: string}>
      */
     public function fieldsIn(mixed $data): array
     {
@@ -143,7 +143,6 @@ class AiApiClient
                     'path' => $path,
                     'sample' => Str::limit(is_bool($value) ? ($value ? 'true' : 'false') : Str::squish(strip_tags((string) $value)), 80),
                     'kind' => AiImages::isImageUrl($value) ? 'image' : 'data',
-                    'isCost' => $this->isCost((string) Str::afterLast($path, '.')),
                 ];
             }
         };
@@ -180,12 +179,6 @@ class AiApiClient
         }
 
         return array_is_list($data) ? array_values($picked) : $picked;
-    }
-
-    /** What the shop paid is nobody else's business. Delivery and similar charges are not meant. */
-    private function isCost(string $key): bool
-    {
-        return preg_match('/^(buy|buying|cost|purchase|wholesale)(_price|_amount|_rate)?$|profit|margin/', Str::snake($key)) === 1;
     }
 
     /**
@@ -248,7 +241,7 @@ class AiApiClient
     }
 
     /** Shops return far more than an answer needs, and every word costs money. */
-    private function shorten(mixed $data, AiImages $images, bool $hideCosts): mixed
+    private function shorten(mixed $data, AiImages $images): mixed
     {
         if (AiImages::isImageUrl($data)) {
             return $images->name($data);
@@ -269,12 +262,8 @@ class AiApiClient
             $data = array_slice($data, 0, self::MAX_ITEMS);
         }
 
-        if ($hideCosts) {
-            $data = array_filter($data, fn (int|string $key): bool => ! $this->isCost((string) $key), ARRAY_FILTER_USE_KEY);
-        }
-
         $short = array_filter(
-            array_map(fn (mixed $value): mixed => $this->shorten($value, $images, $hideCosts), $data),
+            array_map(fn (mixed $value): mixed => $this->shorten($value, $images), $data),
             fn (mixed $value): bool => $value !== null && $value !== '' && $value !== [],
         );
 

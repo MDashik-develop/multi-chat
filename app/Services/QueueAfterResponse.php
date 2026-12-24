@@ -39,7 +39,7 @@ class QueueAfterResponse
             return;
         }
 
-        set_time_limit(200);
+        set_time_limit(240);
         Artisan::call('queue:work', ['--stop-when-empty' => true, '--max-time' => 25]);
     }
 }

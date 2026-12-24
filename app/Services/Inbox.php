@@ -217,7 +217,7 @@ class Inbox
             Storage::delete($message->media_path);
         }
 
-        $message->update(['type' => 'deleted', 'body' => null, 'media_ref' => null, 'media_path' => null, 'media_mime' => null, 'media_name' => null]);
+        $message->update(['type' => 'deleted', 'body' => null, 'transcript' => null, 'media_ref' => null, 'media_path' => null, 'media_mime' => null, 'media_name' => null]);
 
         $latest = $message->conversation->messages()->orderByDesc('sent_at')->orderByDesc('id')->first();
         if ($latest->is($message)) {

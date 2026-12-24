@@ -20,7 +20,7 @@
 
     @if ($aiProvider)
         <h2>AI assistant</h2>
-        <p>An AI assistant may write replies to you. To do so, the recent text of our conversation is sent to {{ $aiProvider === App\Enums\AiProvider::Gemini ? 'Google (Gemini)' : 'OpenAI (GPT)' }}. Your name, phone number, photos and voice messages are not sent, unless you write such details in a message. You can ask for a person at any time.</p>
+        <p>An AI assistant may write replies to you. To do so, the recent text of our conversation and the voice messages you send are passed to {{ $aiProvider === App\Enums\AiProvider::Gemini ? 'Google (Gemini)' : 'OpenAI (GPT)' }}. Your name, phone number and photos are not sent, unless you mention such details in a message. You can ask for a person at any time.</p>
     @endif
 
     <h2>How long we keep it</h2>

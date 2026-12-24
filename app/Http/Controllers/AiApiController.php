@@ -98,7 +98,8 @@ class AiApiController extends Controller
             'parameters.*.meaning.*' => 'প্রতিটা query-র মানে লিখুন, না হলে AI বুঝবে না কখন কী বসাতে হবে।',
             'parameters.*.choices.*' => 'তালিকার মানগুলো কমা দিয়ে লিখুন।',
             'fields.*.path.distinct' => 'একই তথ্য দুইবার আছে।',
-            'fields.*.path.*' => 'তথ্যের নাম লিখুন, যেমন data.*.title',
+            'fields.*.path.required' => 'তথ্যের নাম লিখুন, যেমন data.*.title',
+            'fields.*.path.regex' => 'তথ্যের নাম ঠিক নেই। শেষে ডট বা ভেতরে ফাঁকা জায়গা থাকবে না, যেমন data.*.title',
             'fields.*.meaning.*' => 'প্রতিটা তথ্যের মানে লিখুন, যেমন: প্রোডাক্টের নাম।',
             'parameters.*.value.*' => 'সবসময় একই মান হলে মানটা লিখুন।',
         ]);

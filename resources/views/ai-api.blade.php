@@ -38,7 +38,7 @@
 
                 <section id="fields" class="{{ $panel }}">
                     <h2 class="text-xl font-semibold">উত্তরে কোনটার মানে কী <span class="text-base font-normal text-soft">(ঐচ্ছিক)</span></h2>
-                    <p class="mb-4 text-soft">যেমন title মানে প্রোডাক্টের নাম। এখানে কিছু দিলে <b>AI শুধু এগুলোই দেখবে</b>, বাকি সব লুকানো থাকবে। কিছু না দিলে কেনা দাম বাদে সব দেখবে।</p>
+                    <p class="mb-4 text-soft">যেমন title মানে প্রোডাক্টের নাম। এখানে কিছু দিলে <b>AI শুধু এগুলোই দেখবে</b>, বাকি সব লুকানো থাকবে। কিছু না দিলে সব দেখবে।</p>
                     <ul id="field-rows" class="space-y-3">
                         @foreach (old('fields', $api->fields ?? []) as $i => $row)<x-field-row :index="$i" :row="$row" />@endforeach
                     </ul>
@@ -94,8 +94,7 @@
                                 @foreach (session('found') as $field)
                                     <li class="flex items-center gap-3 px-3 py-2">
                                         <span class="min-w-0 flex-1"><span class="block truncate font-mono text-sm">{{ $field['path'] }}</span><span class="block truncate text-sm text-soft">{{ $field['sample'] }}</span></span>
-                                        @if ($field['isCost'])<span class="shrink-0 rounded-full bg-danger-soft px-2 text-xs text-danger">কেনা দাম, দেবেন না</span>
-                                        @else<button type="button" class="icon-btn text-xl text-brand" data-add-field="{{ $field['path'] }}" data-kind="{{ $field['kind'] }}" aria-label="{{ $field['path'] }} যোগ করুন" title="যোগ করুন">+</button>@endif
+                                        <button type="button" class="icon-btn text-xl text-brand" data-add-field="{{ $field['path'] }}" data-kind="{{ $field['kind'] }}" aria-label="{{ $field['path'] }} যোগ করুন" title="যোগ করুন">+</button>
                                     </li>
                                 @endforeach
                             </ul>
@@ -115,7 +114,7 @@
                 <h2 class="text-lg font-semibold">নিরাপদ রাখতে</h2>
                 <ul class="mt-2 list-disc space-y-1 pl-5 text-soft">
                     <li>AI শুধু খুঁজতে পারে (GET)। আপনার সাইটে কিছু বদলাতে, মুছতে বা অর্ডার করতে পারে না।</li>
-                    <li>API যা ফেরত দেয় তা AI কাস্টমারকে বলে দিতে পারে। কেনা দাম আর লাভ নিজে থেকেই লুকানো হয়, তবু উপরে শুধু দরকারি তথ্যগুলো বেছে দেওয়াই নিরাপদ। অন্য কাস্টমারের তথ্য দেয় এমন API জুড়বেন না।</li>
+                    <li>API যা ফেরত দেয় তা AI কাস্টমারকে বলে দিতে পারে। কাস্টমারকে যা জানাতে চান না, তা এড়াতে উপরে শুধু দরকারি তথ্যগুলো বেছে দিন। অন্য কাস্টমারের তথ্য দেয় এমন API জুড়বেন না।</li>
                 </ul>
             </section>
         </div>

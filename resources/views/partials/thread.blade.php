@@ -23,6 +23,7 @@
                         <span class="voice-time min-w-9 text-right text-xs text-soft tabular-nums"></span>
                         <audio preload="none" src="{{ $url }}"></audio>
                     </div>
+                    @if (filled($message->transcript))<p class="max-w-[85%] px-1 text-sm text-soft wrap-anywhere sm:max-w-[70%]" title="AI ভয়েস শুনে লিখেছে, ছোট ভুল থাকতে পারে">“{{ $message->transcript }}”</p>@endif
                     @break
                 @default
                     <a class="bubble flex items-center gap-2 underline {{ $out ? 'bubble-mine' : 'bubble-theirs' }}" href="{{ $url }}"><x-icon name="file" />{{ $message->media_name ?: 'ফাইল ডাউনলোড করুন' }}</a>

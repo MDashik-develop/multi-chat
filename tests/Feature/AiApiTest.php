@@ -182,13 +182,11 @@ class AiApiTest extends TestCase
         ]], 'meta' => ['total' => 1]];
     }
 
-    public function test_shops_costs_are_hidden_from_the_ai(): void
+    public function test_ai_sees_everything_until_fields_are_described(): void
     {
-        $result = app(AiApiClient::class)->present($this->api(), $this->shopAnswer(), new AiImages);
+        $result = json_decode(app(AiApiClient::class)->present($this->api(), $this->shopAnswer(), new AiImages), true);
 
-        $this->assertStringNotContainsString('1250', $result);
-        $this->assertStringContainsString('2250', $result);
-        $this->assertStringContainsString('shipping_cost', $result);
+        $this->assertSame([1250, 2250], [$result['data'][0]['buying_price'], $result['data'][0]['selling_price']]);
     }
 
     public function test_described_fields_are_all_the_ai_sees_and_come_with_their_meaning(): void
@@ -214,8 +212,6 @@ class AiApiTest extends TestCase
 
         $this->assertSame('Check Shirt', $fields['data.*.title']['sample']);
         $this->assertSame('image', $fields['data.*.thumbnail_image.urls.large']['kind']);
-        $this->assertTrue($fields['data.*.variants.*.costPrice']['isCost']);
-        $this->assertFalse($fields['data.*.shipping_cost']['isCost']);
     }
 
     private function answerWithPicture(string $image): Conversation
@@ -298,6 +294,7 @@ class AiApiTest extends TestCase
         $this->post('/ai/apis', $row(['name' => 'q', 'type' => 'text']))->assertSessionHasErrors('parameters.0.meaning');
         $this->post('/ai/apis', $row(['name' => 'q', 'type' => 'choice', 'meaning' => 'x']))->assertSessionHasErrors('parameters.0.choices');
         $this->post('/ai/apis', $row(['name' => 'q', 'type' => 'fixed']))->assertSessionHasErrors('parameters.0.value');
+        $this->post('/ai/apis', [...$valid, 'fields' => [['path' => 'data.*.variants.*.', 'kind' => 'data', 'meaning' => 'x']]])->assertSessionHasErrors('fields.0.path');
         $this->assertDatabaseEmpty('ai_apis');
     }
 
