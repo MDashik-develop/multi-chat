@@ -17,6 +17,12 @@
                     <label class="block"><b>কী কাজ, AI কখন ব্যবহার করবে</b>
                         <textarea class="field mt-1 [field-sizing:content]" name="purpose" rows="2" maxlength="1000" required placeholder="যেমন: আমাদের দোকানের প্রোডাক্ট, দাম আর স্টক খোঁজে। কাস্টমার কোনো জিনিস, দাম বা সাইজ জানতে চাইলে ব্যবহার করবে।">{{ old('purpose', $api->purpose) }}</textarea>
                     </label>
+                    <label class="block"><b>ধরন</b>
+                        <select class="field mt-1" name="method">
+                            <option value="GET" @selected(old('method', $api->method) !== 'POST')>শুধু তথ্য খোঁজে (GET)</option>
+                            <option value="POST" @selected(old('method', $api->method) === 'POST')>অর্ডার করে বা কিছু জমা দেয় (POST)</option>
+                        </select>
+                    </label>
                     <div>
                         <label class="block"><b>API-র URL</b><input class="field mt-1 font-mono text-sm" id="api-url" name="url" value="{{ old('url', $api->url) }}" placeholder="https://example.com/api/products?search=shirt" spellcheck="false" aria-describedby="url-help" required></label>
                         <p id="url-help" class="mt-1 text-sm text-soft">পুরো লিংকটা paste করুন, ? চিহ্নের পরের query-গুলো নিজে থেকেই নিচে বসে যাবে।</p>
@@ -38,7 +44,7 @@
 
                 <section id="fields" class="{{ $panel }}">
                     <h2 class="text-xl font-semibold">উত্তরে কোনটার মানে কী <span class="text-base font-normal text-soft">(ঐচ্ছিক)</span></h2>
-                    <p class="mb-4 text-soft">যেমন title মানে প্রোডাক্টের নাম। এখানে কিছু দিলে <b>AI শুধু এগুলোই দেখবে</b>, বাকি সব লুকানো থাকবে। কিছু না দিলে সব দেখবে।</p>
+                    <p class="mb-4 text-soft">যেমন title মানে প্রোডাক্টের নাম। এখানে কিছু দিলে <b>AI শুধু এগুলোই দেখবে</b>, বাকি সব লুকানো থাকবে। কিছু না দিলে সব দেখবে। কাস্টমার যে দাম দেবে, সেটার ধরন “কাস্টমারের দাম” দিন, তাহলে WhatsApp-এ ছবির ক্যাপশনে দাম যাবে।</p>
                     <ul id="field-rows" class="space-y-3">
                         @foreach (old('fields', $api->fields ?? []) as $i => $row)<x-field-row :index="$i" :row="$row" />@endforeach
                     </ul>
@@ -50,7 +56,7 @@
                 </section>
 
                 <section class="{{ $panel }} space-y-4">
-                    <details class="fix" @if ($api->header_name || $errors->hasAny(['header_name', 'header_value'])) open @endif>
+                    <details class="fix" @if ($api->header_name || $api->places() || $errors->hasAny(['header_name', 'header_value', 'signing_secret'])) open @endif>
                         <summary class="flex list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
                             <span class="flex-1"><b class="block">API-তে key লাগলে</b><span class="text-sm text-soft">না লাগলে এই অংশ বাদ দিন</span></span>
                             <svg class="size-5 shrink-0 text-soft" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg>
@@ -60,6 +66,8 @@
                             <label class="block text-sm text-soft">মান<input class="field mt-1 text-base" type="password" name="header_value" autocomplete="new-password" placeholder="{{ $api->header_value ? 'সেভ করা আছে। বদলাতে চাইলে নতুনটা দিন' : 'Bearer আপনার-key' }}"></label>
                         </div>
                         @if ($api->header_value)<label class="mt-2 flex items-center gap-2 text-sm text-soft"><input type="checkbox" name="clear_header" value="1"> সেভ করা key মুছে ফেলুন</label>@endif
+                        <label class="mt-3 block text-sm text-soft">Signature-এর গোপন key (শুধু অর্ডারের API চাইলে, X-Signature হিসেবে যায়)<input class="field mt-1 text-base" type="password" name="signing_secret" maxlength="500" autocomplete="new-password" placeholder="{{ $api->signing_secret ? 'সেভ করা আছে। বদলাতে চাইলে নতুনটা দিন' : '' }}"></label>
+                        @if ($api->signing_secret)<label class="mt-2 flex items-center gap-2 text-sm text-soft"><input type="checkbox" name="clear_signing" value="1"> সেভ করা গোপন key মুছে ফেলুন</label>@endif
                         <p class="mt-2 text-sm text-soft">Key তালা দিয়ে রাখা হয়, AI এটা দেখে না।</p>
                     </details>
                     <label class="flex items-center gap-3 border-t border-line pt-4"><input type="checkbox" class="size-5 accent-brand" name="is_active" value="1" @checked($errors->any() ? old('is_active') : $api->is_active)> <b>AI এই API ব্যবহার করতে পারবে</b></label>
@@ -71,7 +79,8 @@
                 <section id="test" class="{{ $panel }}">
                     <h2 class="text-xl font-semibold">চালিয়ে দেখুন</h2>
                     <p class="mb-4 text-soft">API ঠিকমতো কাজ করছে কি না আর AI কী দেখবে, দেখে নিন। বদলালে আগে উপরে সেভ করে নিন।</p>
-                    <form method="post" action="{{ route('ai.apis.test', $api) }}" class="grid items-end gap-3 sm:grid-cols-2">
+                    @if ($api->places())<p class="mb-4 rounded-lg bg-danger/10 px-3 py-2 text-danger">এখানে চালালে সত্যি অর্ডার হবে।</p>@endif
+                    <form method="post" action="{{ route('ai.apis.test', $api) }}" @if ($api->places()) data-confirm="সত্যি একটা অর্ডার জমা হবে। চালাবেন?" @endif class="grid items-end gap-3 sm:grid-cols-2">
                         @csrf
                         @foreach ($api->askable() as $key => $parameter)
                             <label class="block text-sm text-soft"><span class="font-mono">{{ $parameter['name'] }}</span>{{ $parameter['required'] ? ' (লাগবেই)' : '' }}
@@ -113,7 +122,7 @@
             <section class="{{ $panel }}">
                 <h2 class="text-lg font-semibold">নিরাপদ রাখতে</h2>
                 <ul class="mt-2 list-disc space-y-1 pl-5 text-soft">
-                    <li>AI শুধু খুঁজতে পারে (GET)। আপনার সাইটে কিছু বদলাতে, মুছতে বা অর্ডার করতে পারে না।</li>
+                    <li>GET দিলে AI শুধু খুঁজতে পারে। POST দিলে AI সত্যি অর্ডার করতে পারে, তাই শুধু অর্ডারের API-তেই POST দিন। কাস্টমার রাজি হলে তবেই অর্ডার করতে AI-কে বলা আছে, আর একই চ্যাটে ১০ মিনিটে একটার বেশি হয় না।</li>
                     <li>API যা ফেরত দেয় তা AI কাস্টমারকে বলে দিতে পারে। কাস্টমারকে যা জানাতে চান না, তা এড়াতে উপরে শুধু দরকারি তথ্যগুলো বেছে দিন। অন্য কাস্টমারের তথ্য দেয় এমন API জুড়বেন না।</li>
                 </ul>
             </section>

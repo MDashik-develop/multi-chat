@@ -6,6 +6,7 @@
         <select class="field mt-1 text-base" name="{{ $name }}[kind]">
             <option value="data" @selected(($row['kind'] ?? '') === 'data')>তথ্য</option>
             <option value="image" @selected(($row['kind'] ?? '') === 'image')>ছবি</option>
+            <option value="price" @selected(($row['kind'] ?? '') === 'price')>কাস্টমারের দাম</option>
         </select>
     </label>
     <label class="block text-sm text-soft">মানে<input class="field mt-1 text-base" name="{{ $name }}[meaning]" value="{{ $row['meaning'] ?? '' }}" maxlength="300" placeholder="প্রোডাক্টের নাম" required></label>

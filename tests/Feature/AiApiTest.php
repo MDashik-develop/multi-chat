@@ -242,13 +242,13 @@ class AiApiTest extends TestCase
         $conversation = $this->answerWithPicture(UploadedFile::fake()->image('shirt.webp', 2000, 1000)->getContent());
 
         $sent = $conversation->messages()->where('direction', 'out')->orderBy('id')->get();
-        $this->assertSame([['image', 'Check Shirt | SKU: M | ২,২৫০ টাকা', 'sent'], ['text', 'এই যে শার্টটা, দাম ২২৫০ টাকা।', 'sent']], $sent->map(fn ($m) => [$m->type, $m->body, $m->status])->all());
+        $this->assertSame([['image', 'Check Shirt | SKU: M', 'sent'], ['text', 'এই যে শার্টটা, দাম ২২৫০ টাকা।', 'sent']], $sent->map(fn ($m) => [$m->type, $m->body, $m->status])->all());
         $size = getimagesizefromstring(Storage::get($sent[0]->media_path));
         $this->assertSame([1600, 800, 'image/jpeg'], [$size[0], $size[1], $size['mime']]);
         $this->assertNull($conversation->ai_status);
         $this->assertSame('Check Shirt', json_decode($sent[0]->about, true)['title']);
         $this->assertStringNotContainsString('img_', $sent[0]->about);
-        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/111/messages') && ($request['image']['caption'] ?? null) === 'Check Shirt | SKU: M | ২,২৫০ টাকা');
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/111/messages') && ($request['image']['caption'] ?? null) === 'Check Shirt | SKU: M');
     }
 
     public function test_question_about_a_sent_picture_reaches_the_ai_with_its_product(): void
@@ -317,32 +317,124 @@ class AiApiTest extends TestCase
         $photo = fn (string $file): string => $images->name("https://shop.example/$file.jpg");
 
         $images->learnFrom(['data' => [
-            ['description' => str_repeat('long ', 200), 'photo' => $photo('a'), 'price' => 850, 'sku' => 'H-1', 'title' => 'Hoodie', 'variants' => [['sku' => 'H-1-M']]],
+            ['description' => str_repeat('long ', 200), 'photo' => $photo('a'), 'buying_price' => 850, 'selling_price' => 1690, 'sku' => 'H-1', 'title' => 'Hoodie', 'variants' => [['sku' => 'H-1-M']]],
             ['title' => 'Shirt', 'photo' => $photo('b'), 'variants' => [['sku' => 'S-RED', 'photo' => $photo('c')], ['sku' => 'S-BLUE']]],
-        ]]);
+        ]], ['buying_price']);
         $images->learnFrom(['data' => ['name' => 'Cap', 'variants' => [['sku' => 'C-1', 'photo' => $photo('d')]]]]);
 
-        $this->assertStringStartsWith('{"title":"Hoodie","sku":"H-1","price":850,', $images->about('img_1'));
+        $this->assertStringStartsWith('{"title":"Hoodie","sku":"H-1","buying_price":850,', $images->about('img_1'));
         $this->assertSame(
             ['Hoodie | SKU: H-1 | ৮৫০ টাকা', 'Shirt | SKU: S-RED, S-BLUE', 'Shirt | SKU: S-RED', 'Cap | SKU: C-1'],
             array_map($images->caption(...), ['img_1', 'img_2', 'img_3', 'img_4']),
         );
     }
 
-    public function test_caption_leaves_out_a_price_that_is_not_certain_and_never_shows_a_purchase_price(): void
+    public function test_caption_shows_only_the_price_the_owner_marked_and_only_when_it_is_certain(): void
     {
-        $caption = function (array $prices): string {
+        $caption = function (array $prices, array $marked): string {
             $images = new AiImages;
-            $images->learnFrom([['title' => 'Cap', 'photo' => $images->name('https://shop.example/a.jpg'), ...$prices]]);
+            $images->learnFrom([['title' => 'Cap', 'photo' => $images->name('https://shop.example/a.jpg'), ...$prices]], $marked);
 
             return $images->caption('img_1');
         };
 
-        $this->assertSame('Cap', $caption(['buying_price' => 500, 'costPrice' => '400']));
-        $this->assertSame('Cap', $caption(['price' => 900, 'sale_price' => 700]));
-        $this->assertSame('Cap', $caption(['price' => 900, 'discount_percent' => 10]));
-        $this->assertSame('Cap', $caption(['variants' => [['price' => 900], ['price' => 950]]]));
-        $this->assertSame('Cap | ৯০০ টাকা', $caption(['price' => '900.00', 'discount' => 0]));
+        $this->assertSame('Cap', $caption(['price' => 900, 'selling_price' => 1690], []));
+        $this->assertSame('Cap | ৫৯০ টাকা', $caption(['selling_price' => 1690, 'buying_price' => 590, 'variants' => [['cost_price' => '590.00']]], ['buying_price', 'cost_price']));
+        $this->assertSame('Cap', $caption(['buying_price' => 590, 'variants' => [['cost_price' => 650]]], ['buying_price', 'cost_price']));
+    }
+
+    private function orderApi(): AiApi
+    {
+        return $this->api(['name' => 'Order', 'method' => 'POST', 'url' => 'https://shop.example/order', 'signing_secret' => 'sign-secret', 'header_name' => null, 'header_value' => null, 'parameters' => [
+            $this->parameter('phone', more: ['required' => true]),
+            $this->parameter('cart_items', 'json', ['required' => true]),
+            $this->parameter('payment_method', 'fixed', ['value' => 'cod']),
+        ]]);
+    }
+
+    /** @param list<array{mixed, int}> $shop Answers of the shop, in order */
+    private function order(AiApi $api, array $shop, int $times): Conversation
+    {
+        $arguments = ['phone' => '01700000000', 'cart_items' => '[{"product_id":5,"quantity":1,"variant_attributes":{"সাইজ":"M"}}]'];
+        $ai = Http::sequence();
+        foreach (range(1, $times) as $_) {
+            $ai->push($this->toolCall($api, $arguments))->push(['choices' => [['message' => ['content' => 'ok']]]]);
+        }
+        $answers = Http::sequence();
+        foreach ($shop as $answer) {
+            $answers->push(...$answer);
+        }
+        Http::fake(['generativelanguage.googleapis.com/*' => $ai, 'shop.example/*' => $answers]);
+
+        $conversation = Conversation::create(['channel' => Channel::WhatsApp, 'external_id' => '88017']);
+        $conversation->messages()->create(['direction' => 'in', 'external_id' => 'yes', 'body' => 'হ্যাঁ', 'status' => 'received', 'sent_at' => now()]);
+        foreach (range(1, $times) as $_) {
+            app(AiAssistant::class)->answer($conversation);
+        }
+
+        return $conversation;
+    }
+
+    private function lastToolResult(): string
+    {
+        $messages = Http::recorded(fn ($request) => str_contains($request->url(), 'googleapis'))->last()[0]['messages'];
+
+        return end($messages)['content'];
+    }
+
+    public function test_order_is_signed_and_placed_once_even_when_the_job_runs_twice(): void
+    {
+        $this->order($this->orderApi(), [[['status' => 'success', 'order_id' => 77], 201]], times: 2);
+
+        $sent = Http::recorded(fn ($request) => str_contains($request->url(), 'shop.example'))->sole()[0];
+        $this->assertSame('POST', $sent->method());
+        $this->assertSame(['payment_method' => 'cod', 'phone' => '01700000000', 'cart_items' => [['product_id' => 5, 'quantity' => 1, 'variant_attributes' => ['সাইজ' => 'M']]]], json_decode($sent->body(), true));
+        $this->assertSame(hash_hmac('sha256', $sent->header('X-Timestamp')[0].':'.$sent->body(), 'sign-secret'), $sent->header('X-Signature')[0]);
+        $this->assertStringContainsString('already_placed_a_moment_ago', $this->lastToolResult());
+        $this->assertStringContainsString('77', $this->lastToolResult());
+    }
+
+    public function test_refused_order_can_be_corrected_and_sent_again(): void
+    {
+        $this->order($this->orderApi(), [[['message' => 'The address field is required.'], 422], [['status' => 'success', 'order_id' => 78], 201]], times: 2);
+
+        $this->assertCount(2, Http::recorded(fn ($request) => str_contains($request->url(), 'shop.example')));
+        $this->assertStringContainsString('address field is required', (string) Setting::get('ai_last_error'));
+        $this->assertStringContainsString('78', $this->lastToolResult());
+    }
+
+    public function test_order_with_an_unknown_outcome_is_not_sent_again(): void
+    {
+        $this->order($this->orderApi(), [['down', 500]], times: 2);
+
+        $this->assertCount(1, Http::recorded(fn ($request) => str_contains($request->url(), 'shop.example')));
+        $this->assertStringContainsString('not known whether it worked', $this->lastToolResult());
+    }
+
+    public function test_owner_trying_the_ai_never_places_an_order(): void
+    {
+        $api = $this->orderApi();
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::sequence()->push($this->toolCall($api, ['phone' => '017', 'cart_items' => '[{"product_id":5}]']))->push(['choices' => [['message' => ['content' => 'ok']]]])]);
+
+        $this->ask();
+
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'shop.example'));
+    }
+
+    public function test_api_added_with_sql_works_and_keeps_its_signing_key_when_saved(): void
+    {
+        DB::table('ai_apis')->insert(['name' => 'Order', 'purpose' => 'Orders', 'method' => 'POST', 'url' => 'https://shop.example/order', 'parameters' => json_encode([$this->parameter('phone')])]);
+        $api = AiApi::sole();
+        $this->assertSame('phone', $api->parameters[0]['name']);
+
+        $this->actingAs(User::factory()->admin()->create());
+        $form = ['name' => 'Order', 'purpose' => 'Orders', 'method' => 'POST', 'url' => 'https://shop.example/order', 'parameters' => [['name' => 'phone', 'type' => 'text', 'meaning' => 'Phone']]];
+        $this->put(route('ai.apis.update', $api), [...$form, 'signing_secret' => 'sign-secret'])->assertSessionHasNoErrors();
+        $this->put(route('ai.apis.update', $api), $form)->assertSessionHasNoErrors();
+
+        $this->assertSame('sign-secret', $api->refresh()->signing_secret);
+        $this->assertStringNotContainsString('sign-secret', json_encode(DB::table('ai_apis')->first()));
+        $this->get(route('ai.apis.edit', $api))->assertOk()->assertSee('সত্যি অর্ডার হবে')->assertDontSee('sign-secret');
     }
 
     public function test_unusable_picture_still_sends_the_text_and_calls_a_person(): void

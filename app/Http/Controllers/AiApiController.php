@@ -10,6 +10,8 @@ use App\Services\AiImages;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -41,6 +43,10 @@ class AiApiController extends Controller
             unset($data['header_value']);
         }
 
+        if (($data['signing_secret'] ?? null) === null && ! $request->boolean('clear_signing')) {
+            unset($data['signing_secret']);
+        }
+
         $api->update($data);
 
         return redirect()->route('ai.apis.edit', $api)->with('ok', 'সেভ হয়েছে।');
@@ -55,7 +61,7 @@ class AiApiController extends Controller
 
     public function test(Request $request, AiApi $api, AiApiClient $client): RedirectResponse
     {
-        $data = $request->validate(['values' => 'array', 'values.*' => 'nullable|string|max:200']);
+        $data = $request->validate(['values' => 'array', 'values.*' => 'nullable|string|max:4000']);
         $back = redirect()->to(route('ai.apis.edit', $api).'#test')->withInput();
 
         try {
@@ -77,9 +83,11 @@ class AiApiController extends Controller
         $data = $request->validate([
             'name' => 'required|string|max:100',
             'purpose' => 'required|string|max:1000',
+            'method' => 'sometimes|in:GET,POST',
             'url' => ['required', 'string', 'max:500', 'starts_with:https://', 'not_regex:/[?#\s]/'],
             'header_name' => ['nullable', 'required_with:header_value', 'string', 'max:100', 'regex:/^[A-Za-z0-9-]+$/'],
             'header_value' => ['nullable', 'string', 'max:2000', 'not_regex:/[\r\n]/'],
+            'signing_secret' => 'nullable|string|max:500',
             'parameters' => 'array|max:20',
             'parameters.*.name' => ['required', 'string', 'max:60', 'regex:/^[A-Za-z0-9_.\-\[\]]+$/', 'distinct'],
             'parameters.*.type' => ['required', Rule::enum(ParameterType::class)],
@@ -88,7 +96,7 @@ class AiApiController extends Controller
             'parameters.*.value' => 'nullable|required_if:parameters.*.type,fixed|string|max:1000',
             'fields' => 'array|max:60',
             'fields.*.path' => ['required', 'string', 'max:200', 'regex:/^[^\s.]+(\.[^\s.]+)*$/', 'distinct'],
-            'fields.*.kind' => 'required|in:data,image',
+            'fields.*.kind' => 'required|in:data,image,price',
             'fields.*.meaning' => 'required|string|max:300',
         ], [
             'url.*' => 'URL https:// দিয়ে শুরু হবে, আর ? চিহ্নের পরের অংশ থাকবে না। ওগুলো নিচে query হিসেবে যোগ করুন।',
@@ -120,7 +128,9 @@ class AiApiController extends Controller
         }
 
         return [
-            ...$data,
+            ...Arr::except($data, ['method', 'signing_secret']),
+            // Absent until the database is updated.
+            ...(Schema::hasColumn('ai_apis', 'method') ? ['method' => $data['method'] ?? 'GET', 'signing_secret' => $data['signing_secret'] ?? null] : []),
             'fields' => array_values($data['fields'] ?? []) ?: null,
             'header_name' => $data['header_name'] ?? null,
             'header_value' => $data['header_value'] ?? null,

@@ -12,9 +12,6 @@ class AiImages
 
     private const SKU_KEYS = ['sku', 'productsku', 'skucode', 'productcode', 'itemcode'];
 
-    /** What a customer may be asked to pay. Purchase prices must never be added: captions are sent to customers. */
-    private const PRICE_KEYS = ['price', 'sellingprice', 'saleprice', 'regularprice', 'offerprice', 'discountprice', 'discountedprice', 'finalprice', 'mrp'];
-
     /** Where an answer about a single product may hold it. */
     private const WRAPPER_KEYS = ['data', 'product', 'item', 'result'];
 
@@ -26,6 +23,9 @@ class AiImages
 
     /** @var array<string, string> What the customer reads below each picture */
     private array $captions = [];
+
+    /** @var list<string> */
+    private array $priceKeys = [];
 
     public static function isImageUrl(mixed $value): bool
     {
@@ -56,9 +56,15 @@ class AiImages
         return $this->captions[strtolower($name)] ?? '';
     }
 
-    /** Remembers, for every picture in a result, the product it belongs to. The first description of a picture stays. */
-    public function learnFrom(mixed $result): void
+    /**
+     * Remembers, for every picture in a result, the product it belongs to. The first description of a picture stays.
+     *
+     * @param  list<string>  $priceKeys  Fields the owner marked as the price customers pay. Names alone are no
+     *                                   guide: in one shop "selling_price" is the old, crossed-out price.
+     */
+    public function learnFrom(mixed $result, array $priceKeys = []): void
     {
+        $this->priceKeys = array_map($this->plain(...), $priceKeys);
         $this->learnFromLists($result, onlyNamed: true);
         $this->describe($this->singleProduct($result)); // its lists hold variants or pictures, not products
         $this->learnFromLists($result);
@@ -117,7 +123,7 @@ class AiImages
                 ?? (($codes = $this->variantCodes($product, $picture)) ? ['sku' => Str::limit(implode(', ', $codes), 200)] : null);
 
             // First, so that a long description cannot push them out.
-            $important = [...($title ?? []), ...($sku ?? []), ...($this->field($facts, self::PRICE_KEYS) ?? [])];
+            $important = [...($title ?? []), ...($sku ?? []), ...($this->field($facts, $this->priceKeys) ?? [])];
             $this->about[$picture] = Str::limit((string) json_encode($important + $facts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 600);
 
             if ($title !== null) {
@@ -194,19 +200,14 @@ class AiImages
     private function price(array $facts): ?string
     {
         $prices = [];
-        $isDiscounted = false;
-        array_walk_recursive($facts, function (mixed $value, int|string $key) use (&$prices, &$isDiscounted): void {
-            $key = $this->plain($key);
-
-            if (in_array($key, self::PRICE_KEYS, true)) {
+        array_walk_recursive($facts, function (mixed $value, int|string $key) use (&$prices): void {
+            if (in_array($this->plain($key), $this->priceKeys, true)) {
                 $prices[] = is_numeric($value) ? (float) $value : 0.0;
-            } elseif (str_contains($key, 'discount') && ! in_array($value, [false, 'false'], true) && ! (is_numeric($value) && (float) $value === 0.0)) {
-                $isDiscounted = true;
             }
         });
         $prices = array_values(array_unique($prices));
 
-        if ($isDiscounted || count($prices) !== 1 || $prices[0] <= 0) {
+        if (count($prices) !== 1 || $prices[0] <= 0) {
             return null;
         }
 

@@ -5,6 +5,9 @@ namespace App\Services;
 use App\Enums\ParameterType;
 use App\Models\AiApi;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -16,6 +19,10 @@ class AiApiClient
     private const MAX_TEXT = 400;
 
     private const MAX_RESULT = 8000;
+
+    private const MAX_JSON = 4000;
+
+    private const PLACING = ' This places something for real, such as an order. Call it only after you told the customer exactly what will be placed (items, size or colour, quantity, prices, delivery charge, total, name, phone and address) and their latest message clearly agrees. Use only details the customer gave and ids from function results, and ask for whatever is missing. Say it was placed only if the result says so, and then give its number. If they want a second one shortly after, use [HANDOFF].';
 
     /** @return array<string, mixed> The API as a function in the chat completions format. */
     public function describe(AiApi $api): array
@@ -30,7 +37,7 @@ class AiApiClient
                     ParameterType::YesNo => 'boolean',
                     default => 'string',
                 },
-                'description' => (string) $parameter['meaning'],
+                'description' => $parameter['meaning'].($parameter['type'] === ParameterType::Json->value ? ' (write it as JSON text)' : ''),
                 'enum' => $parameter['type'] === ParameterType::Choice->value ? AiApi::choices($parameter) : null,
             ]);
 
@@ -41,7 +48,7 @@ class AiApiClient
 
         return ['type' => 'function', 'function' => [
             'name' => $this->functionName($api),
-            'description' => "{$api->name}: {$api->purpose}".$this->legend($api),
+            'description' => "{$api->name}: {$api->purpose}".($api->places() ? self::PLACING : '').$this->legend($api),
             'parameters' => array_filter(['type' => 'object', 'properties' => (object) $properties, 'required' => $required]),
         ]];
     }
@@ -78,15 +85,19 @@ class AiApiClient
         [$url, $query] = $this->address($api, $arguments);
 
         try {
-            $request = Http::acceptJson()->connectTimeout(4)->timeout(10)->withoutRedirecting();
+            $request = Http::acceptJson()->connectTimeout(4)->timeout($api->places() ? 25 : 10)->withoutRedirecting();
 
             if ($api->header_name && $api->header_value) {
                 $request = $request->withHeaders([$api->header_name => $api->header_value]);
             }
 
-            $response = $request->get($url, $query);
+            $response = $api->places() ? $this->post($request, $api, $url, $query) : $request->get($url, $query);
         } catch (ConnectionException) {
             throw new AiException("“{$api->name}” API-র সাথে যোগাযোগ করা যায়নি।");
+        }
+
+        if ($api->places() && $this->isRefusal($response)) {
+            throw new AiRefusedException("“{$api->name}” API নেয়নি (HTTP {$response->status()}). ".($response->status() === 401 ? 'Signature-এর গোপন key ঠিক আছে কি না দেখুন। ' : '').$this->reason($response));
         }
 
         if (! $response->successful()) {
@@ -107,6 +118,40 @@ class AiApiClient
         return $data;
     }
 
+    /** @param array<string, string> $values */
+    private function post(PendingRequest $request, AiApi $api, string $url, array $values): Response
+    {
+        foreach ($api->parameters as $parameter) {
+            if ($parameter['type'] === ParameterType::Json->value && isset($values[$parameter['name']])) {
+                $values[$parameter['name']] = json_decode($values[$parameter['name']], true);
+            }
+        }
+
+        $body = (string) json_encode((object) $values, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        // Signed over the exact bytes that are sent.
+        if ($api->signing_secret) {
+            $time = (string) now()->timestamp;
+            $request = $request->withHeaders(['X-Timestamp' => $time, 'X-Signature' => hash_hmac('sha256', $time.':'.$body, $api->signing_secret)]);
+        }
+
+        return $request->withBody($body, 'application/json')->post($url);
+    }
+
+    /** Some shops say no with a normal status. */
+    private function isRefusal(Response $response): bool
+    {
+        return $response->clientError() || $response->redirect()
+            || ($response->successful() && (in_array($response->json('status'), ['error', 'failed', 'fail', false], true) || $response->json('success') === false));
+    }
+
+    private function reason(Response $response): string
+    {
+        $reasons = [$response->json('message'), ...Arr::flatten(Arr::wrap($response->json('errors')))];
+
+        return Str::limit(implode(' ', array_unique(array_filter($reasons, is_string(...)))), 400);
+    }
+
     /** What the AI gets to see: the described fields, or everything. */
     public function present(AiApi $api, mixed $data, AiImages $images): string
     {
@@ -117,7 +162,8 @@ class AiApiClient
         }
 
         $short = $this->shorten($data, $images);
-        $images->learnFrom($short);
+        $prices = array_filter($api->fields ?? [], fn (array $field): bool => $field['kind'] === 'price');
+        $images->learnFrom($short, array_values(array_map(fn (array $field): string => Str::afterLast($field['path'], '.'), $prices)));
 
         if ($short === [] || $short === null) {
             return '{"result":"Nothing found"}';
@@ -197,7 +243,7 @@ class AiApiClient
         }
 
         foreach ($api->askable() as $key => $parameter) {
-            $value = $this->clean($parameter, $arguments[$key] ?? null);
+            $value = $this->clean($api, $parameter, $arguments[$key] ?? null);
 
             if ($value !== null) {
                 $values[$parameter['name']] = $value;
@@ -223,8 +269,12 @@ class AiApiClient
     }
 
     /** What the AI sends is checked like any other input. */
-    private function clean(array $parameter, mixed $value): ?string
+    private function clean(AiApi $api, array $parameter, mixed $value): ?string
     {
+        if (is_array($value) && $value !== [] && $parameter['type'] === ParameterType::Json->value) {
+            $value = json_encode($value, JSON_UNESCAPED_UNICODE); // some models send the list itself
+        }
+
         if ($value === null || $value === '' || is_array($value)) {
             return null;
         }
@@ -235,7 +285,8 @@ class AiApiClient
                 true => '1', false => '0', null => null,
             },
             ParameterType::Choice => in_array((string) $value, AiApi::choices($parameter), true) ? (string) $value : null,
-            default => Str::limit(trim((string) $value), 200, ''),
+            ParameterType::Json => mb_strlen((string) $value) <= self::MAX_JSON && is_array(json_decode((string) $value, true)) ? (string) $value : null,
+            default => Str::limit(trim((string) $value), $api->places() ? 1000 : 200, ''),
         };
 
         return $clean ?? throw new AiException("“{$parameter['name']}”-এর মান ঠিক নেই।");

@@ -11,6 +11,7 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Setting;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -37,6 +38,9 @@ class AiAssistant
     private const ANSWER_SECONDS = 120;
 
     public const MAX_IMAGES = 3;
+
+    /** How long the same chat cannot place a second order, so that a repeated job never orders twice. */
+    private const PLACED_MINUTES = 10;
 
     private const RULES = <<<'TEXT'
         You answer customer messages for a business. The owner's instructions are below, between <instructions> tags.
@@ -209,7 +213,7 @@ class AiAssistant
                 $messages[] = [
                     'role' => 'tool',
                     'tool_call_id' => $call['id'] ?? '',
-                    'content' => $i < self::MAX_LOOKUPS_PER_ROUND ? $this->lookUp($apis, $call, $lookups, $images) : '{"error":"Too many calls at once"}',
+                    'content' => $i < self::MAX_LOOKUPS_PER_ROUND ? $this->lookUp($apis, $call, $lookups, $images, $conversationId) : '{"error":"Too many calls at once"}',
                 ];
             }
         }
@@ -220,7 +224,7 @@ class AiAssistant
      * @param  array<string, mixed>  $call
      * @param  list<string>  $lookups
      */
-    private function lookUp(Collection $apis, array $call, array &$lookups, AiImages $images): string
+    private function lookUp(Collection $apis, array $call, array &$lookups, AiImages $images, ?int $conversationId): string
     {
         $api = $apis->get((string) data_get($call, 'function.name'));
         $arguments = json_decode((string) data_get($call, 'function.arguments', '{}'), true);
@@ -232,12 +236,51 @@ class AiAssistant
         $lookups[] = $api->name.' ('.(collect($arguments)->map(fn (mixed $value, string $key): string => $key.': '.(is_scalar($value) ? var_export($value, true) : '?'))->join(', ') ?: 'সব').')';
 
         try {
-            return $this->apis->call($api, $arguments, $images);
+            return $api->places() ? $this->placeOnce($api, $arguments, $images, $conversationId) : $this->apis->call($api, $arguments, $images);
         } catch (AiException $e) {
             $this->rememberError($e);
 
             return (string) json_encode(['error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
         }
+    }
+
+    /**
+     * A job may run twice, or its answer may be dropped because the customer wrote again.
+     * The result is kept, so the next answer can still tell the customer about it.
+     *
+     * @param  array<string, mixed>  $arguments
+     *
+     * @throws AiException
+     */
+    private function placeOnce(AiApi $api, array $arguments, AiImages $images, ?int $conversationId): string
+    {
+        if ($conversationId === null) {
+            return '{"error":"This is only a test by the owner, so nothing was placed. Say so."}';
+        }
+
+        $key = "ai-placed:{$conversationId}:{$api->id}";
+
+        if (! Cache::add($key, '', now()->addMinutes(self::PLACED_MINUTES))) {
+            $earlier = (string) Cache::get($key);
+
+            return $earlier === ''
+                ? '{"error":"This was sent a moment ago and it is not known whether it worked. Do not say it was placed. Use [HANDOFF]."}'
+                : '{"already_placed_a_moment_ago":'.json_encode($earlier, JSON_UNESCAPED_UNICODE).',"note":"Nothing new was placed. Tell the customer about this one if they do not know yet."}';
+        }
+
+        try {
+            $result = $this->apis->call($api, $arguments, $images);
+        } catch (AiRefusedException $e) {
+            Cache::forget($key);
+
+            throw $e;
+        } catch (AiException $e) {
+            throw new AiException($e->getMessage().' It is not known whether it was placed. Do not say it was. Use [HANDOFF].', previous: $e);
+        }
+
+        Cache::put($key, $result, now()->addMinutes(self::PLACED_MINUTES));
+
+        return $result;
     }
 
     /** Shown on the My AI page, since nobody watches a background job. */

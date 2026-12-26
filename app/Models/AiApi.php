@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * An address of the owner's shop where the AI may look things up. Read only: it is
- * always called with GET.
+ * An address of the owner's shop that the AI may call: to look things up (GET), or
+ * to place something such as an order (POST).
  *
  * @property list<array{path: string, kind: string, meaning: string}>|null $fields What parts of the result mean. When given, the AI sees nothing else.
  *
@@ -17,9 +17,9 @@ use Illuminate\Database\Eloquent\Model;
  */
 class AiApi extends Model
 {
-    protected $fillable = ['name', 'purpose', 'url', 'header_name', 'header_value', 'parameters', 'fields', 'is_active'];
+    protected $fillable = ['name', 'purpose', 'method', 'url', 'header_name', 'header_value', 'signing_secret', 'parameters', 'fields', 'is_active'];
 
-    protected $hidden = ['header_value', 'parameters'];
+    protected $hidden = ['header_value', 'signing_secret', 'parameters'];
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -27,7 +27,23 @@ class AiApi extends Model
         return ['is_active' => 'boolean', 'fields' => 'array'];
     }
 
+    /** Whether calling it changes something in the shop. */
+    public function places(): bool
+    {
+        return $this->method === 'POST';
+    }
+
     protected function headerValue(): Attribute
+    {
+        return $this->locked();
+    }
+
+    protected function signingSecret(): Attribute
+    {
+        return $this->locked();
+    }
+
+    private function locked(): Attribute
     {
         return Attribute::make(
             get: fn (?string $locked): ?string => $locked === null ? null : app(SettingsEncrypter::class)->decrypt($locked),
@@ -35,11 +51,15 @@ class AiApi extends Model
         );
     }
 
-    /** @return Attribute<list<Parameter>, list<Parameter>> */
+    /**
+     * Rows added with SQL arrive unlocked, and are locked the next time they are saved.
+     *
+     * @return Attribute<list<Parameter>, list<Parameter>>
+     */
     protected function parameters(): Attribute
     {
         return Attribute::make(
-            get: fn (?string $locked): array => $locked === null ? [] : (json_decode(app(SettingsEncrypter::class)->decrypt($locked) ?? '[]', true) ?: []),
+            get: fn (?string $locked): array => $locked === null ? [] : (json_decode(str_starts_with($locked, '[') ? $locked : (app(SettingsEncrypter::class)->decrypt($locked) ?? '[]'), true) ?: []),
             set: fn (array $value): string => app(SettingsEncrypter::class)->encrypt(json_encode($value)),
         );
     }
