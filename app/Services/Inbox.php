@@ -124,6 +124,24 @@ class Inbox
         $conversation->update(['preview' => $emoji === null ? $this->previewOf($latest) : Str::limit("{$emoji} দিয়েছে: ".$message->preview(), 120)]);
     }
 
+    /**
+     * Puts our reaction on a customer's message, or takes it back.
+     *
+     * @throws ChannelException
+     */
+    public function reactTo(Message $message, ?string $emoji): void
+    {
+        $conversation = $message->conversation;
+
+        if (! $conversation->canReply()) {
+            throw new ChannelException('২৪ ঘণ্টা পার হয়ে গেছে, তাই এখন রিঅ্যাকশন দেওয়া যাবে না।');
+        }
+
+        // Further attachments of one message are stored as "id#1", "id#2".
+        $this->channels->for($conversation)->react($conversation, Str::before((string) $message->external_id, '#'), $emoji);
+        $message->update(['our_reaction' => $emoji]);
+    }
+
     /** A courtesy only, so a channel that refuses is left alone for a while and nobody is bothered. */
     public function showTyping(Conversation $conversation): void
     {
@@ -153,12 +171,13 @@ class Inbox
             fn ($driver, $message) => $driver->sendText($conversation, $text));
     }
 
-    public function sendAiImage(Conversation $conversation, string $jpeg): Message
+    /** @param string $about The product it shows, for the AI to remember */
+    public function sendAiImage(Conversation $conversation, string $jpeg, string $about = ''): Message
     {
         $path = 'media/'.$conversation->id.'/'.Str::uuid().'.jpg';
         Storage::put($path, $jpeg);
 
-        return $this->send($conversation, null, ['type' => 'image', 'media_mime' => 'image/jpeg', 'media_path' => $path, 'is_ai' => true],
+        return $this->send($conversation, null, ['type' => 'image', 'media_mime' => 'image/jpeg', 'media_path' => $path, 'is_ai' => true, ...($about === '' ? [] : ['about' => $about])],
             fn ($driver, $message) => $driver->sendImage($conversation, $message));
     }
 
@@ -261,7 +280,7 @@ class Inbox
             Storage::delete($message->media_path);
         }
 
-        $message->update(['type' => 'deleted', 'body' => null, 'transcript' => null, 'media_ref' => null, 'media_path' => null, 'media_mime' => null, 'media_name' => null]);
+        $message->update(['type' => 'deleted', 'body' => null, 'transcript' => null, 'about' => null, 'media_ref' => null, 'media_path' => null, 'media_mime' => null, 'media_name' => null]);
 
         $latest = $message->conversation->messages()->orderByDesc('sent_at')->orderByDesc('id')->first();
         if ($latest->is($message)) {

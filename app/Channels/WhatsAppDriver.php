@@ -61,6 +61,11 @@ class WhatsAppDriver extends MetaDriver
         return $this->send($conversation, $type, ['id' => $this->messageId($upload, 'id')]);
     }
 
+    public function react(Conversation $conversation, string $messageId, ?string $emoji): void
+    {
+        $this->send($conversation, 'reaction', ['message_id' => $messageId, 'emoji' => $emoji ?? '']);
+    }
+
     /** WhatsApp ties this to a received message, and marks that message as read. */
     public function showTyping(Conversation $conversation): void
     {

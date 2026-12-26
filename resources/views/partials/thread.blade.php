@@ -13,9 +13,12 @@
             <p class="px-1 text-xs text-soft">আপনার স্টোরিতে রিপ্লাই</p>
         @elseif ($message->reply_to)
             @php($original = $quoted[$message->reply_to] ?? null)
-            <a @if ($original) href="#m{{ $original->id }}" @endif class="max-w-[85%] rounded-lg border-l-4 border-brand bg-brand/8 px-3 py-1.5 text-sm sm:max-w-[70%]">
+            <a @if ($original) href="#m{{ $original->id }}" @endif class="flex max-w-[85%] items-center gap-3 rounded-lg border-l-4 border-brand bg-brand/8 px-3 py-1.5 text-sm sm:max-w-[70%]">
+                @if ($original?->media_path && in_array($original->type, ['image', 'sticker']))<img class="size-14 shrink-0 rounded-md object-cover" src="{{ route('media', $original) }}" alt="" loading="lazy">@endif
+                <span class="min-w-0">
                 <span class="block text-xs font-semibold text-brand">{{ $original ? 'রিপ্লাই: '.($original->direction === 'in' ? $conversation->displayName() : ($original->is_ai ? 'AI' : ($original->user?->name ?? 'আপনি'))) : 'রিপ্লাই' }}</span>
                 <span class="line-clamp-2 text-soft wrap-anywhere">{{ $original?->preview() ?? 'পুরোনো একটা মেসেজ, এখানে নেই' }}</span>
+                </span>
             </a>
         @endif
         @if ($message->media_path)
@@ -48,15 +51,27 @@
         @if ($message->reaction)
             <span class="relative -mt-3 rounded-full border border-line bg-surface px-1.5 text-base leading-6 {{ $out ? 'mr-3' : 'ml-3' }}" title="কাস্টমারের রিঅ্যাকশন"><span class="sr-only">কাস্টমারের রিঅ্যাকশন: </span>{{ $message->reaction }}</span>
         @endif
-        <p class="flex items-center gap-1.5 px-1 text-xs text-soft">
+        @if ($message->our_reaction)
+            <span class="relative ml-3 rounded-full border border-brand/40 bg-surface px-1.5 text-base leading-6 {{ $message->reaction ? '' : '-mt-3' }}" title="আপনার রিঅ্যাকশন"><span class="sr-only">আপনার রিঅ্যাকশন: </span>{{ $message->our_reaction }}</span>
+        @endif
+        <div class="flex items-center gap-1.5 px-1 text-xs text-soft">
             @if ($out)<span>{{ $message->is_ai ? 'AI' : ($message->user?->name ?? 'অন্য অ্যাপ থেকে') }}</span>@endif
             <time>{{ $at->format('g:i A') }}</time>
             @if ($out)
                 <span title="{{ $statuses[$message->status] }}" class="{{ ['read' => 'text-messenger', 'failed' => 'text-danger'][$message->status] ?? '' }}">
                     <x-icon :name="$message->status === 'read' ? 'delivered' : $message->status" class="size-4" /><span class="sr-only">{{ $statuses[$message->status] }}</span>
                 </span>
+            @elseif ($message->external_id && $message->type !== 'deleted' && $conversation->canReply())
+                <details class="relative">
+                    <summary class="grid size-7 list-none place-content-center rounded-full hover:bg-surface hover:text-ink [&::-webkit-details-marker]:hidden" aria-label="রিঅ্যাকশন দিন" title="রিঅ্যাকশন দিন"><x-icon name="smile" class="size-4" /></summary>
+                    <div class="absolute bottom-full left-0 z-10 mb-1 flex rounded-full border border-line bg-surface p-1 shadow-lg">
+                        @foreach (App\Models\Message::REACTIONS as $emoji)
+                            <button type="button" class="grid size-9 place-content-center rounded-full text-xl hover:bg-ground {{ $message->our_reaction === $emoji ? 'bg-brand/20' : '' }}" data-react="{{ route('chat.react', [$conversation, $message], false) }}" data-emoji="{{ $message->our_reaction === $emoji ? '' : $emoji }}" aria-pressed="{{ $message->our_reaction === $emoji ? 'true' : 'false' }}">{{ $emoji }}</button>
+                        @endforeach
+                    </div>
+                </details>
             @endif
-        </p>
+        </div>
         @if ($message->status === 'failed' && $message->error)
             <p class="max-w-[85%] px-1 text-right text-xs text-danger">{{ $message->error }}</p>
         @endif

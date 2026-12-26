@@ -114,7 +114,7 @@ class AiController extends Controller
             return $back->withErrors(['question' => $e->getMessage()]);
         }
 
-        return $back->with('answer', $answer->text)->with('needsPerson', $answer->needsPerson)->with('lookups', $answer->lookups)->with('images', $answer->images);
+        return $back->with('answer', $answer->text)->with('needsPerson', $answer->needsPerson)->with('lookups', $answer->lookups)->with('images', array_column($answer->images, 'url'));
     }
 
     public function storeInstruction(Request $request): RedirectResponse

@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Channels\ChannelException;
 use App\Enums\Channel;
 use App\Models\Conversation;
+use App\Models\Message;
 use App\Models\User;
 use App\Services\AiAssistant;
 use App\Services\Inbox;
 use App\Services\QueueAfterResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Arr;
@@ -88,6 +90,20 @@ class InboxController extends Controller
         }
 
         return $request->expectsJson() ? response()->json(['ok' => true]) : redirect()->route('chat', $conversation);
+    }
+
+    public function react(Request $request, Conversation $conversation, Message $message): JsonResponse
+    {
+        abort_unless($message->direction === 'in' && $message->external_id, 404);
+        $data = $request->validate(['emoji' => ['nullable', Rule::in(Message::REACTIONS)]]);
+
+        try {
+            $this->inbox->reactTo($message, $data['emoji'] ?? null);
+        } catch (ChannelException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['ok' => true]);
     }
 
     public function typing(Conversation $conversation): Response

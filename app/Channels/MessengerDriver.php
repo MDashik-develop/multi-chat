@@ -45,6 +45,11 @@ class MessengerDriver extends MetaDriver
         ]]);
     }
 
+    public function react(Conversation $conversation, string $messageId, ?string $emoji): void
+    {
+        $this->sendReaction($conversation, '/me/messages', $messageId, $emoji);
+    }
+
     public function showTyping(Conversation $conversation): void
     {
         $this->typingOn($conversation, '/me/messages');

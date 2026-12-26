@@ -15,6 +15,7 @@ use App\Services\AiException;
 use App\Services\AiImages;
 use App\Services\Inbox;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -245,6 +246,37 @@ class AiApiTest extends TestCase
         $size = getimagesizefromstring(Storage::get($sent[0]->media_path));
         $this->assertSame([1600, 800, 'image/jpeg'], [$size[0], $size[1], $size['mime']]);
         $this->assertNull($conversation->ai_status);
+        $this->assertSame('Check Shirt', json_decode($sent[0]->about, true)['title']);
+        $this->assertStringNotContainsString('img_', $sent[0]->about);
+    }
+
+    public function test_question_about_a_sent_picture_reaches_the_ai_with_its_product(): void
+    {
+        $conversation = $this->answerWithPicture(UploadedFile::fake()->image('shirt.jpg')->getContent());
+        $picture = $conversation->messages()->where('type', 'image')->sole();
+
+        $question = $conversation->messages()->create(['direction' => 'in', 'external_id' => 'q', 'reply_to' => $picture->external_id, 'body' => 'এটার দাম কত?', 'status' => 'received', 'sent_at' => now()->addSecond()]);
+        Http::swap(new Factory);
+        Http::fake(['*' => Http::response(['choices' => [['message' => ['content' => '২২৫০ টাকা']]]])]);
+        app(AiAssistant::class)->answer($question->conversation);
+
+        $asked = Http::recorded()[0][0]['messages'];
+        $this->assertStringStartsWith('[in reply to: [photo of {"title":"Check Shirt"', end($asked)['content']);
+        $this->assertStringContainsString('2250', end($asked)['content']);
+    }
+
+    public function test_pictures_are_matched_to_their_own_product(): void
+    {
+        $images = new AiImages;
+        $photo = fn (string $file): string => $images->name("https://shop.example/$file.jpg");
+
+        $images->learnFrom(['data' => [
+            ['title' => 'Hoodie', 'photo' => $photo('a'), 'variants' => [['size' => 'M', 'photo' => $photo('b')]]],
+            ['title' => 'Shirt', 'photo' => $photo('c')],
+        ]]);
+        $images->learnFrom(['title' => 'Cap', 'pictures' => [['large' => $photo('d')]]]);
+
+        $this->assertSame(['Hoodie', 'Hoodie', 'Shirt', 'Cap'], array_map(fn (string $name) => json_decode($images->about($name), true)['title'], ['img_1', 'img_2', 'img_3', 'img_4']));
     }
 
     public function test_unusable_picture_still_sends_the_text_and_calls_a_person(): void

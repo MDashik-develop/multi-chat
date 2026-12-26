@@ -30,6 +30,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/poll', [InboxController::class, 'poll'])->name('inbox.poll');
     Route::get('/chat/{conversation}', [InboxController::class, 'show'])->name('chat');
     Route::post('/chat/{conversation}/messages', [InboxController::class, 'send'])->name('chat.send');
+    Route::post('/chat/{conversation}/messages/{message}/reaction', [InboxController::class, 'react'])->scopeBindings()->name('chat.react');
     Route::post('/chat/{conversation}/typing', [InboxController::class, 'typing'])->middleware('throttle:30,1')->name('chat.typing');
     Route::patch('/chat/{conversation}', [InboxController::class, 'update'])->name('chat.update');
     Route::get('/avatar/{conversation}', AvatarController::class)->name('avatar');

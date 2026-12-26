@@ -10,6 +10,9 @@ class Message extends Model
     /** Order in which an outgoing message progresses. "failed" is handled separately. */
     public const PROGRESS = ['pending' => 0, 'sent' => 1, 'delivered' => 2, 'read' => 3];
 
+    /** What staff can react with. */
+    public const REACTIONS = ['❤️', '👍', '😆', '😮', '😢', '🙏'];
+
     /** Stands in reply_to for an Instagram story, which is not a message. */
     public const STORY = 'story';
 

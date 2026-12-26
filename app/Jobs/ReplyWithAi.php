@@ -70,7 +70,13 @@ class ReplyWithAi implements ShouldQueue
             return 'উত্তর লিখতে পারেনি: '.$e->getMessage();
         }
 
-        $pictures = array_filter(array_map($photos->fetch(...), $answer->images));
+        $pictures = [];
+
+        foreach ($answer->images as $image) {
+            if ($jpeg = $photos->fetch($image['url'])) {
+                $pictures[] = ['jpeg' => $jpeg, 'about' => $image['about']];
+            }
+        }
 
         // Writing took seconds. Look again before sending, one job at a time per chat.
         return Cache::lock('ai-reply:'.$conversation->id, 120)->block(20, fn (): string => $this->reasonToSkip($assistant, $conversation->refresh())
@@ -124,7 +130,7 @@ class ReplyWithAi implements ShouldQueue
         Setting::put('ai_last_run', now(config('app.display_timezone'))->format('d/m/Y g:i:s A').', '.$conversation->displayName().' ('.$conversation->channel->label().'): '.$outcome);
     }
 
-    /** @param array<int, string> $pictures JPEG contents */
+    /** @param list<array{jpeg: string, about: string}> $pictures */
     private function deliver(Inbox $inbox, Conversation $conversation, AiAnswer $answer, array $pictures): string
     {
         // A promised picture that is missing needs a person as much as a missing answer.
@@ -133,7 +139,7 @@ class ReplyWithAi implements ShouldQueue
         // Pictures first, so the chat ends with the text and its question.
         foreach ($pictures as $picture) {
             try {
-                $needsPerson = $inbox->sendAiImage($conversation, $picture)->status === 'failed' || $needsPerson;
+                $needsPerson = $inbox->sendAiImage($conversation, $picture['jpeg'], $picture['about'])->status === 'failed' || $needsPerson;
             } catch (ChannelException) {
                 $needsPerson = true;
             }

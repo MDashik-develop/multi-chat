@@ -140,6 +140,39 @@ class InboxTest extends TestCase
         Http::assertSent(fn ($r) => str_ends_with($r->url(), '/111/messages') && $r['message_id'] === 'wamid.1' && $r['typing_indicator'] === ['type' => 'text']);
     }
 
+    public function test_staff_react_on_each_channel_and_take_it_back(): void
+    {
+        Http::fake(['*' => Http::response(['messages' => [['id' => 'r']]])]);
+        $received = fn (Conversation $chat, string $id) => $chat->messages()->create(['direction' => 'in', 'external_id' => $id, 'body' => 'hi', 'status' => 'received', 'sent_at' => now()]);
+        $messenger = $this->chat();
+        $whatsapp = $this->chat(['channel' => 'whatsapp', 'phone' => '88017']);
+        $first = $received($messenger, 'mid.1#1');
+        $second = $received($whatsapp, 'wamid.1');
+
+        $this->postJson(route('chat.react', [$messenger, $first]), ['emoji' => '❤️'])->assertOk();
+        $this->assertSame('❤️', $first->fresh()->our_reaction);
+        Http::assertSent(fn ($r) => $r->data() === ['recipient' => ['id' => 'CUST'], 'sender_action' => 'react', 'payload' => ['message_id' => 'mid.1', 'reaction' => '❤️']]);
+
+        $this->postJson(route('chat.react', [$messenger, $first]), ['emoji' => null])->assertOk();
+        $this->assertNull($first->fresh()->our_reaction);
+        Http::assertSent(fn ($r) => $r->data() === ['recipient' => ['id' => 'CUST'], 'sender_action' => 'unreact', 'payload' => ['message_id' => 'mid.1']]);
+
+        $this->postJson(route('chat.react', [$whatsapp, $second]), ['emoji' => '👍'])->assertOk();
+        Http::assertSent(fn ($r) => ($r['type'] ?? '') === 'reaction' && $r['reaction'] === ['message_id' => 'wamid.1', 'emoji' => '👍']);
+    }
+
+    public function test_reaction_that_is_not_possible_is_refused(): void
+    {
+        Http::fake(['*' => Http::response(['error' => ['code' => 100, 'message' => 'no']], 400)]);
+        $chat = $this->chat();
+        $message = $chat->messages()->create(['direction' => 'in', 'external_id' => 'm', 'body' => 'hi', 'status' => 'received', 'sent_at' => now()]);
+
+        $this->postJson(route('chat.react', [$chat, $message]), ['emoji' => 'x'])->assertUnprocessable();
+        $this->postJson(route('chat.react', [$this->chat(['external_id' => 'other']), $message]), ['emoji' => '👍'])->assertNotFound();
+        $this->postJson(route('chat.react', [$chat, $message]), ['emoji' => '👍'])->assertUnprocessable();
+        $this->assertNull($message->fresh()->our_reaction);
+    }
+
     public function test_typing_is_not_sent_once_the_window_is_closed(): void
     {
         $this->postJson(route('chat.typing', $this->chat(['last_inbound_at' => now()->subHours(25)])))->assertNoContent();

@@ -76,6 +76,15 @@ abstract class MetaDriver implements ChannelDriver
         return "{$hint} ({$code}: {$detail})";
     }
 
+    protected function sendReaction(Conversation $conversation, string $path, string $messageId, ?string $emoji): void
+    {
+        $this->call(fn ($http) => $http->post($path, [
+            'recipient' => ['id' => $conversation->external_id],
+            'sender_action' => $emoji === null ? 'unreact' : 'react',
+            'payload' => ['message_id' => $messageId, ...($emoji === null ? [] : ['reaction' => $emoji])],
+        ]));
+    }
+
     /** Not in Instagram's docs, though it shares Messenger's format; Inbox copes with a refusal. */
     protected function typingOn(Conversation $conversation, string $path): void
     {

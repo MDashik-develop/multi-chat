@@ -117,6 +117,7 @@ class AiApiClient
         }
 
         $short = $this->shorten($data, $images);
+        $images->learnFrom($short);
 
         if ($short === [] || $short === null) {
             return '{"result":"Nothing found"}';

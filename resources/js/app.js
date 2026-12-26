@@ -219,6 +219,27 @@ function startInbox() {
         showPicked();
     });
 
+    $('#thread').addEventListener('click', async (event) => {
+        const choice = event.target.closest('[data-react]');
+        if (!choice) return;
+        choice.closest('details').open = false;
+        error.textContent = '';
+        try {
+            const response = await fetch(choice.dataset.react, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': form.elements._token.value, 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({ emoji: choice.dataset.emoji || null }),
+            });
+            if (!response.ok) error.textContent = (await response.json()).message ?? 'রিঅ্যাকশন দেওয়া যায়নি।';
+            await refresh();
+        } catch {
+            error.textContent = 'ইন্টারনেট সংযোগ নেই, রিঅ্যাকশন যায়নি।';
+        }
+    });
+    document.addEventListener('click', (event) => {
+        document.querySelectorAll('#thread details[open]').forEach((menu) => menu.contains(event.target) || (menu.open = false));
+    });
+
     // The channels show "typing" for about twenty seconds, so repeat it while the writing goes on.
     let lastTyping = 0;
     const tellTyping = () => {
