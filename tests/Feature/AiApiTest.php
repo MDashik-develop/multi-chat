@@ -242,12 +242,13 @@ class AiApiTest extends TestCase
         $conversation = $this->answerWithPicture(UploadedFile::fake()->image('shirt.webp', 2000, 1000)->getContent());
 
         $sent = $conversation->messages()->where('direction', 'out')->orderBy('id')->get();
-        $this->assertSame([['image', null, 'sent'], ['text', 'এই যে শার্টটা, দাম ২২৫০ টাকা।', 'sent']], $sent->map(fn ($m) => [$m->type, $m->body, $m->status])->all());
+        $this->assertSame([['image', 'Check Shirt | SKU: M | ২,২৫০ টাকা', 'sent'], ['text', 'এই যে শার্টটা, দাম ২২৫০ টাকা।', 'sent']], $sent->map(fn ($m) => [$m->type, $m->body, $m->status])->all());
         $size = getimagesizefromstring(Storage::get($sent[0]->media_path));
         $this->assertSame([1600, 800, 'image/jpeg'], [$size[0], $size[1], $size['mime']]);
         $this->assertNull($conversation->ai_status);
         $this->assertSame('Check Shirt', json_decode($sent[0]->about, true)['title']);
         $this->assertStringNotContainsString('img_', $sent[0]->about);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/111/messages') && ($request['image']['caption'] ?? null) === 'Check Shirt | SKU: M | ২,২৫০ টাকা');
     }
 
     public function test_question_about_a_sent_picture_reaches_the_ai_with_its_product(): void
@@ -281,7 +282,7 @@ class AiApiTest extends TestCase
     {
         $conversation = $this->answerWithPicture(UploadedFile::fake()->image('shirt.jpg')->getContent());
         $picture = $conversation->messages()->where('type', 'image')->sole();
-        $picture->update(['about' => null]);
+        $picture->update(['about' => null, 'body' => null]);
 
         $question = $this->askAbout($conversation, $picture->external_id);
 
@@ -308,6 +309,40 @@ class AiApiTest extends TestCase
         $images->learnFrom(['title' => 'Cap', 'pictures' => [['large' => $photo('d')]]]);
 
         $this->assertSame(['Hoodie', 'Hoodie', 'Shirt', 'Cap'], array_map(fn (string $name) => json_decode($images->about($name), true)['title'], ['img_1', 'img_2', 'img_3', 'img_4']));
+    }
+
+    public function test_name_code_and_price_come_first_and_variant_codes_stand_in_for_a_missing_one(): void
+    {
+        $images = new AiImages;
+        $photo = fn (string $file): string => $images->name("https://shop.example/$file.jpg");
+
+        $images->learnFrom(['data' => [
+            ['description' => str_repeat('long ', 200), 'photo' => $photo('a'), 'price' => 850, 'sku' => 'H-1', 'title' => 'Hoodie', 'variants' => [['sku' => 'H-1-M']]],
+            ['title' => 'Shirt', 'photo' => $photo('b'), 'variants' => [['sku' => 'S-RED', 'photo' => $photo('c')], ['sku' => 'S-BLUE']]],
+        ]]);
+        $images->learnFrom(['data' => ['name' => 'Cap', 'variants' => [['sku' => 'C-1', 'photo' => $photo('d')]]]]);
+
+        $this->assertStringStartsWith('{"title":"Hoodie","sku":"H-1","price":850,', $images->about('img_1'));
+        $this->assertSame(
+            ['Hoodie | SKU: H-1 | ৮৫০ টাকা', 'Shirt | SKU: S-RED, S-BLUE', 'Shirt | SKU: S-RED', 'Cap | SKU: C-1'],
+            array_map($images->caption(...), ['img_1', 'img_2', 'img_3', 'img_4']),
+        );
+    }
+
+    public function test_caption_leaves_out_a_price_that_is_not_certain_and_never_shows_a_purchase_price(): void
+    {
+        $caption = function (array $prices): string {
+            $images = new AiImages;
+            $images->learnFrom([['title' => 'Cap', 'photo' => $images->name('https://shop.example/a.jpg'), ...$prices]]);
+
+            return $images->caption('img_1');
+        };
+
+        $this->assertSame('Cap', $caption(['buying_price' => 500, 'costPrice' => '400']));
+        $this->assertSame('Cap', $caption(['price' => 900, 'sale_price' => 700]));
+        $this->assertSame('Cap', $caption(['price' => 900, 'discount_percent' => 10]));
+        $this->assertSame('Cap', $caption(['variants' => [['price' => 900], ['price' => 950]]]));
+        $this->assertSame('Cap | ৯০০ টাকা', $caption(['price' => '900.00', 'discount' => 0]));
     }
 
     public function test_unusable_picture_still_sends_the_text_and_calls_a_person(): void

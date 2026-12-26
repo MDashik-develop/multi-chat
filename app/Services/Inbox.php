@@ -171,13 +171,18 @@ class Inbox
             fn ($driver, $message) => $driver->sendText($conversation, $text));
     }
 
-    /** @param string $about The product it shows, for the AI to remember */
-    public function sendAiImage(Conversation $conversation, string $jpeg, string $about = ''): Message
+    /**
+     * @param  string  $about  The product it shows, for the AI to remember
+     * @param  string  $caption  For the customer, on WhatsApp only: elsewhere it would be a message of its own
+     */
+    public function sendAiImage(Conversation $conversation, string $jpeg, string $about = '', string $caption = ''): Message
     {
         $path = 'media/'.$conversation->id.'/'.Str::uuid().'.jpg';
         Storage::put($path, $jpeg);
 
-        return $this->send($conversation, null, ['type' => 'image', 'media_mime' => 'image/jpeg', 'media_path' => $path, 'is_ai' => true, ...($about === '' ? [] : ['about' => $about])],
+        $body = $conversation->channel === Channel::WhatsApp && $caption !== '' ? $caption : null;
+
+        return $this->send($conversation, null, ['type' => 'image', 'body' => $body, 'media_mime' => 'image/jpeg', 'media_path' => $path, 'is_ai' => true, ...($about === '' ? [] : ['about' => $about])],
             fn ($driver, $message) => $driver->sendImage($conversation, $message));
     }
 

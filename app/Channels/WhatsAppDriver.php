@@ -58,7 +58,7 @@ class WhatsAppDriver extends MetaDriver
             ->attach('file', Storage::get($message->media_path), basename($message->media_path), ['Content-Type' => $message->media_mime])
             ->post('/'.$this->phoneNumberId().'/media', ['messaging_product' => 'whatsapp']));
 
-        return $this->send($conversation, $type, ['id' => $this->messageId($upload, 'id')]);
+        return $this->send($conversation, $type, ['id' => $this->messageId($upload, 'id'), ...($type === 'image' && filled($message->body) ? ['caption' => $message->body] : [])]);
     }
 
     public function react(Conversation $conversation, string $messageId, ?string $emoji): void

@@ -74,7 +74,7 @@ class ReplyWithAi implements ShouldQueue
 
         foreach ($answer->images as $image) {
             if ($jpeg = $photos->fetch($image['url'])) {
-                $pictures[] = ['jpeg' => $jpeg, 'about' => $image['about']];
+                $pictures[] = ['jpeg' => $jpeg, 'about' => $image['about'], 'caption' => $image['caption']];
             }
         }
 
@@ -130,7 +130,7 @@ class ReplyWithAi implements ShouldQueue
         Setting::put('ai_last_run', now(config('app.display_timezone'))->format('d/m/Y g:i:s A').', '.$conversation->displayName().' ('.$conversation->channel->label().'): '.$outcome);
     }
 
-    /** @param list<array{jpeg: string, about: string}> $pictures */
+    /** @param list<array{jpeg: string, about: string, caption: string}> $pictures */
     private function deliver(Inbox $inbox, Conversation $conversation, AiAnswer $answer, array $pictures): string
     {
         // A promised picture that is missing needs a person as much as a missing answer.
@@ -139,7 +139,7 @@ class ReplyWithAi implements ShouldQueue
         // Pictures first, so the chat ends with the text and its question.
         foreach ($pictures as $picture) {
             try {
-                $needsPerson = $inbox->sendAiImage($conversation, $picture['jpeg'], $picture['about'])->status === 'failed' || $needsPerson;
+                $needsPerson = $inbox->sendAiImage($conversation, $picture['jpeg'], $picture['about'], $picture['caption'])->status === 'failed' || $needsPerson;
             } catch (ChannelException) {
                 $needsPerson = true;
             }

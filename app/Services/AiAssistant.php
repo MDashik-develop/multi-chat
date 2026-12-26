@@ -176,7 +176,7 @@ class AiAssistant
             text: trim((string) preg_replace('/\s*\[IMAGE[^\]]*\]/i', '', str_replace([self::HANDOFF, self::NO_REPLY], '', $text))),
             needsPerson: str_contains($text, self::HANDOFF),
             lookups: $lookups,
-            images: array_map(fn (string $name): array => ['url' => $images->url($name), 'about' => $images->about($name)], $names),
+            images: array_map(fn (string $name): array => ['url' => $images->url($name), 'about' => $images->about($name), 'caption' => $images->caption($name)], $names),
         );
     }
 
