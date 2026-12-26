@@ -50,6 +50,10 @@ class WebhookProcessor
                     $this->milliseconds($event['timestamp'] ?? null),
                     ['type' => 'text', 'body' => $event['postback']['title'] ?? $event['postback']['payload'] ?? '[button]'],
                 );
+            } elseif (isset($event['reaction'])) {
+                $reaction = $event['reaction'];
+                $this->inbox->react($channel, (string) $customer, (string) ($reaction['mid'] ?? ''),
+                    ($reaction['action'] ?? 'react') === 'unreact' ? null : ($reaction['emoji'] ?? '❤️'));
             } elseif (isset($event['delivery']) || isset($event['read'])) {
                 $this->messagingReceipt($channel, (string) $customer, $event);
             }
@@ -74,11 +78,13 @@ class WebhookProcessor
         $direction = $isEcho ? 'out' : 'in';
         $sentAt = $this->milliseconds($event['timestamp'] ?? null);
         $attachments = array_values($message['attachments'] ?? []);
+        $replyTo = data_get($message, 'reply_to.mid') ?? (data_get($message, 'reply_to.story') ? Message::STORY : null);
 
         if (filled($message['text'] ?? null) || ! $attachments) {
             $this->inbox->record($conversation, $direction, $message['mid'], $sentAt, [
                 'type' => filled($message['text'] ?? null) ? 'text' : 'unsupported',
                 'body' => $message['text'] ?? null,
+                'reply_to' => $replyTo,
             ]);
         }
 
@@ -89,10 +95,10 @@ class WebhookProcessor
             // The first attachment owns the message id unless the text already took it.
             $id = $i === 0 && blank($message['text'] ?? null) ? $message['mid'] : $message['mid'].'#'.$i;
 
-            $this->inbox->record($conversation, $direction, $id, $sentAt, $type && $url
+            $this->inbox->record($conversation, $direction, $id, $sentAt, ['reply_to' => $i === 0 ? $replyTo : null, ...($type && $url
                 ? ['type' => $type, 'media_ref' => $url]
                 // Shared posts, reels and stories: keep the link rather than copy the content.
-                : ['type' => $url ? 'text' : 'unsupported', 'body' => $url]);
+                : ['type' => $url ? 'text' : 'unsupported', 'body' => $url])]);
         }
     }
 
@@ -164,6 +170,14 @@ class WebhookProcessor
             return;
         }
 
+        if ($type === 'reaction') {
+            foreach (array_filter([$userId, $phone]) as $customer) {
+                $this->inbox->react(Channel::WhatsApp, $customer, (string) data_get($message, 'reaction.message_id'), data_get($message, 'reaction.emoji') ?: null);
+            }
+
+            return;
+        }
+
         $contact = collect($contacts)->first(fn ($c) => ($userId && ($c['user_id'] ?? null) === $userId)
             || ($phone && ($c['wa_id'] ?? null) === $phone));
 
@@ -194,13 +208,12 @@ class WebhookProcessor
                 'media_name' => isset($media['filename']) ? mb_substr($media['filename'], 0, 200) : null,
             ],
             'location' => ['type' => 'text', 'body' => trim('📍 '.($media['name'] ?? '').' https://maps.google.com/?q='.($media['latitude'] ?? '').','.($media['longitude'] ?? ''))],
-            'reaction' => ['type' => 'text', 'body' => filled($media['emoji'] ?? null) ? 'রিঅ্যাকশন: '.$media['emoji'] : 'রিঅ্যাকশন তুলে নিয়েছে'],
             'button' => ['type' => 'text', 'body' => $media['text'] ?? '[button]'],
             'interactive' => ['type' => 'text', 'body' => data_get($media, 'button_reply.title') ?? data_get($media, 'list_reply.title') ?? '[button]'],
             default => ['type' => 'unsupported'],
         };
 
-        $this->inbox->record($conversation, 'in', $message['id'], Carbon::createFromTimestamp((int) $message['timestamp']), $content);
+        $this->inbox->record($conversation, 'in', $message['id'], Carbon::createFromTimestamp((int) $message['timestamp']), [...$content, 'reply_to' => data_get($message, 'context.id')]);
     }
 
     private function milliseconds(int|string|null $timestamp): Carbon

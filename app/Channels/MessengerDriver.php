@@ -45,6 +45,11 @@ class MessengerDriver extends MetaDriver
         ]]);
     }
 
+    public function showTyping(Conversation $conversation): void
+    {
+        $this->typingOn($conversation, '/me/messages');
+    }
+
     public function profile(Conversation $conversation): array
     {
         $data = $this->profileFields($conversation, 'first_name,last_name');
@@ -73,7 +78,7 @@ class MessengerDriver extends MetaDriver
     public function subscribe(): void
     {
         $this->call(fn ($http) => $http->post('/me/subscribed_apps', [
-            'subscribed_fields' => 'messages,messaging_postbacks,message_deliveries,message_reads,message_echoes',
+            'subscribed_fields' => 'messages,messaging_postbacks,message_deliveries,message_reads,message_echoes,message_reactions',
         ]));
     }
 }

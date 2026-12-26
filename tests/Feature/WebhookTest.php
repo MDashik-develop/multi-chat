@@ -8,6 +8,7 @@ use App\Jobs\FetchProfile;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Setting;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -143,6 +144,55 @@ class WebhookTest extends TestCase
         $this->assertSame('read', Message::sole()->status);
         $this->deliver($this->messaging('page', ['sender' => ['id' => 'CUST'], 'recipient' => ['id' => 'PAGE'], 'delivery' => ['mids' => ['e1'], 'watermark' => 1000]]));
         $this->assertSame('read', Message::sole()->status);
+    }
+
+    public function test_reply_is_shown_with_the_message_it_answers(): void
+    {
+        $this->deliver($this->messaging('page', $this->incoming(['mid' => 'm1', 'text' => 'নীল শার্ট'], 1798000000000)));
+        $this->deliver($this->messaging('page', $this->incoming(['mid' => 'm2', 'text' => 'এটার দাম?', 'reply_to' => ['mid' => 'm1']], 1798000001000)));
+        $this->deliver($this->messaging('page', $this->incoming(['mid' => 'm3', 'text' => 'আর এটা?', 'reply_to' => ['mid' => 'gone']], 1798000002000)));
+        $original = Message::firstWhere('external_id', 'm1');
+
+        $this->actingAs(User::factory()->create())->get(route('chat', Conversation::sole()))->assertOk()
+            ->assertSee('href="#m'.$original->id.'"', false)->assertSee('পুরোনো একটা মেসেজ');
+    }
+
+    public function test_replies_are_read_on_whatsapp_and_for_instagram_stories(): void
+    {
+        $payload = $this->waText('w1', ['from' => '88017']);
+        $payload['entry'][0]['changes'][0]['value']['messages'][0]['context'] = ['from' => '1555', 'id' => 'wamid.old'];
+        $this->deliver($payload);
+        $this->deliver($this->messaging('instagram', $this->incoming(['mid' => 'i1', 'text' => 'সুন্দর', 'reply_to' => ['story' => ['id' => '1', 'url' => 'https://x']]])));
+
+        $this->assertSame(['wamid.old', Message::STORY], Message::orderBy('id')->pluck('reply_to')->all());
+    }
+
+    public function test_reaction_sits_on_its_message_and_can_be_taken_back(): void
+    {
+        $this->deliver($this->messaging('page', $this->incoming(['mid' => 'm1', 'text' => 'hi'])));
+        $react = fn (string $sender, array $reaction) => $this->deliver($this->messaging('page', ['sender' => ['id' => $sender], 'recipient' => ['id' => 'PAGE'], 'timestamp' => 1798000001000, 'reaction' => ['mid' => 'm1', ...$reaction]]))->assertOk();
+
+        $react('PAGE', ['action' => 'react', 'emoji' => '👍']);
+        $this->assertNull(Message::sole()->reaction);
+
+        $react('CUST', ['action' => 'react', 'emoji' => '❤️']);
+        $this->assertSame('❤️', Message::sole()->reaction);
+        $this->assertStringContainsString('❤️', Conversation::sole()->preview);
+
+        $react('CUST', ['action' => 'unreact']);
+        $this->assertSame([null, 'hi'], [Message::sole()->reaction, Conversation::sole()->preview]);
+    }
+
+    public function test_whatsapp_reaction_is_not_a_message_of_its_own(): void
+    {
+        $this->deliver($this->waText('w1', ['from' => '88017']));
+        $message = Conversation::sole()->messages()->create(['direction' => 'out', 'external_id' => 'out1', 'body' => 'দাম ৫০০', 'status' => 'sent', 'sent_at' => now()]);
+
+        $this->deliver($this->whatsapp(['messages' => [['from' => '88017', 'id' => 'r1', 'timestamp' => '1798000005', 'type' => 'reaction', 'reaction' => ['message_id' => 'out1', 'emoji' => '👍']]]]));
+        $this->assertSame([2, '👍'], [Message::count(), $message->fresh()->reaction]);
+
+        $this->deliver($this->whatsapp(['messages' => [['from' => '88017', 'id' => 'r2', 'timestamp' => '1798000006', 'type' => 'reaction', 'reaction' => ['message_id' => 'out1']]]]));
+        $this->assertNull($message->fresh()->reaction);
     }
 
     public function test_instagram_unsend_removes_content(): void

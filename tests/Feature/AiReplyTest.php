@@ -52,7 +52,7 @@ class AiReplyTest extends TestCase
 
     private function sentToCustomer(): int
     {
-        return Http::recorded(fn ($request) => str_ends_with($request->url(), '/messages'))->count();
+        return Http::recorded(fn ($request) => str_ends_with($request->url(), '/messages') && ! isset($request['sender_action']) && ! isset($request['typing_indicator']))->count();
     }
 
     public function test_ai_answers_through_the_inbox_and_never_sees_a_channel_token(): void
@@ -70,6 +70,40 @@ class AiReplyTest extends TestCase
         $this->assertStringContainsString('Navy shirt costs 750', $toAi['messages'][0]['content']);
         $this->assertSame(['role' => 'user', 'content' => 'দাম কত?'], $toAi['messages'][1]);
         $this->assertStringNotContainsString('page-token', $toAi->body());
+    }
+
+    public function test_customer_sees_typing_while_the_ai_writes_and_a_refusal_does_not_matter(): void
+    {
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response(['choices' => [['message' => ['content' => 'জি']]]]),
+            'graph.facebook.com/*/me/messages' => fn ($request) => isset($request['sender_action'])
+                ? Http::response(['error' => ['code' => 100]], 400)
+                : Http::response(['message_id' => uniqid('m', true)]),
+            'graph.facebook.com/*' => Http::response([]),
+        ]);
+
+        $this->receive();
+        $this->receive();
+
+        Http::assertSentInOrder([
+            fn ($request) => str_contains($request->url(), 'CUST'),
+            fn ($request) => ($request['sender_action'] ?? null) === 'typing_on' && $request['recipient']['id'] === 'CUST',
+            fn ($request) => str_contains($request->url(), 'googleapis'),
+            fn ($request) => isset($request['message']),
+            fn ($request) => str_contains($request->url(), 'googleapis'),
+            fn ($request) => isset($request['message']),
+        ]);
+    }
+
+    public function test_ai_learns_which_message_the_customer_answers(): void
+    {
+        $this->fakeAnswer('জি');
+        $first = $this->receive('নেভি শার্ট')->messages()->where('direction', 'in')->sole();
+
+        $this->receive('এটা লাগবে', content: ['reply_to' => $first->external_id]);
+
+        $asked = Http::recorded(fn ($request) => str_contains($request->url(), 'googleapis'))->last()[0]['messages'];
+        $this->assertSame('[in reply to: নেভি শার্ট] এটা লাগবে', end($asked)['content']);
     }
 
     public function test_gpt_is_used_once_it_is_selected(): void

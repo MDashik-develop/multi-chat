@@ -8,7 +8,16 @@
         <p class="py-1 text-center text-xs text-soft">{{ App\Support\BanglaDate::full($message->sent_at) }}</p>
     @endif
     @php($out = $message->direction === 'out')
-    <article class="flex flex-col gap-1 {{ $out ? 'items-end' : 'items-start' }}">
+    <article id="m{{ $message->id }}" class="flex scroll-mt-4 flex-col gap-1 {{ $out ? 'items-end' : 'items-start' }}">
+        @if ($message->reply_to === App\Models\Message::STORY)
+            <p class="px-1 text-xs text-soft">আপনার স্টোরিতে রিপ্লাই</p>
+        @elseif ($message->reply_to)
+            @php($original = $quoted[$message->reply_to] ?? null)
+            <a @if ($original) href="#m{{ $original->id }}" @endif class="max-w-[85%] rounded-lg border-l-4 border-brand bg-brand/8 px-3 py-1.5 text-sm sm:max-w-[70%]">
+                <span class="block text-xs font-semibold text-brand">{{ $original ? 'রিপ্লাই: '.($original->direction === 'in' ? $conversation->displayName() : ($original->is_ai ? 'AI' : ($original->user?->name ?? 'আপনি'))) : 'রিপ্লাই' }}</span>
+                <span class="line-clamp-2 text-soft wrap-anywhere">{{ $original?->preview() ?? 'পুরোনো একটা মেসেজ, এখানে নেই' }}</span>
+            </a>
+        @endif
         @if ($message->media_path)
             @php($url = route('media', $message))
             @switch($message->type)
@@ -35,6 +44,9 @@
             <p class="bubble whitespace-pre-wrap {{ $out ? 'bubble-mine' : 'bubble-theirs' }}">{{ $message->body }}</p>
         @elseif (in_array($message->type, ['deleted', 'unsupported']))
             <p class="bubble italic text-soft {{ $out ? 'bubble-mine' : 'bubble-theirs' }}">{{ $message->preview() }}</p>
+        @endif
+        @if ($message->reaction)
+            <span class="relative -mt-3 rounded-full border border-line bg-surface px-1.5 text-base leading-6 {{ $out ? 'mr-3' : 'ml-3' }}" title="কাস্টমারের রিঅ্যাকশন"><span class="sr-only">কাস্টমারের রিঅ্যাকশন: </span>{{ $message->reaction }}</span>
         @endif
         <p class="flex items-center gap-1.5 px-1 text-xs text-soft">
             @if ($out)<span>{{ $message->is_ai ? 'AI' : ($message->user?->name ?? 'অন্য অ্যাপ থেকে') }}</span>@endif

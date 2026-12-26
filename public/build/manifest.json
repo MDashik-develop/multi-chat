@@ -38,7 +38,7 @@
     "src": "node_modules/@fontsource/hind-siliguri/files/hind-siliguri-latin-600-normal.woff2"
   },
   "resources/css/app.css": {
-    "file": "assets/app-DWhg0nLx.css",
+    "file": "assets/app-B7qtGRzh.css",
     "name": "app",
     "names": [
       "app.css"
@@ -47,7 +47,7 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-CPnnSxje.js",
+    "file": "assets/app-Bk8V7ZR2.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,

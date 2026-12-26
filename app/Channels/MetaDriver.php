@@ -76,6 +76,15 @@ abstract class MetaDriver implements ChannelDriver
         return "{$hint} ({$code}: {$detail})";
     }
 
+    /** Not in Instagram's docs, though it shares Messenger's format; Inbox copes with a refusal. */
+    protected function typingOn(Conversation $conversation, string $path): void
+    {
+        $this->call(fn ($http) => $http->timeout(8)->post($path, [
+            'recipient' => ['id' => $conversation->external_id],
+            'sender_action' => 'typing_on',
+        ]));
+    }
+
     /**
      * Asks for the picture too, and settles for the names if Meta refuses it.
      *

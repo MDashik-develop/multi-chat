@@ -219,6 +219,15 @@ function startInbox() {
         showPicked();
     });
 
+    // The channels show "typing" for about twenty seconds, so repeat it while the writing goes on.
+    let lastTyping = 0;
+    const tellTyping = () => {
+        if (Date.now() - lastTyping < 15000) return;
+        lastTyping = Date.now();
+        fetch(form.dataset.typing, { method: 'POST', headers: { 'X-CSRF-TOKEN': form.elements._token.value, Accept: 'application/json' } }).catch(() => {});
+    };
+    body.addEventListener('input', () => body.value.trim() && tellTyping());
+
     body.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
             event.preventDefault();
@@ -272,6 +281,7 @@ function startInbox() {
 
             const response = await fetch(form.action, { method: 'POST', body: data, headers: { Accept: 'application/json' } });
             if (response.ok) {
+                lastTyping = 0; // sending ended the indicator
                 await refresh();
                 toBottom();
                 return true;
@@ -334,6 +344,7 @@ function startInbox() {
             recordButton.disabled = false;
         }
 
+        tellTyping();
         const started = Date.now();
         clock.textContent = '0:00';
         fieldset.hidden = true;

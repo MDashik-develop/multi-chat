@@ -61,6 +61,21 @@ class WhatsAppDriver extends MetaDriver
         return $this->send($conversation, $type, ['id' => $this->messageId($upload, 'id')]);
     }
 
+    /** WhatsApp ties this to a received message, and marks that message as read. */
+    public function showTyping(Conversation $conversation): void
+    {
+        $latest = $conversation->messages()->where('direction', 'in')->whereNotNull('external_id')->orderByDesc('sent_at')->orderByDesc('id')->value('external_id');
+
+        if ($latest) {
+            $this->call(fn ($http) => $http->timeout(8)->post('/'.$this->phoneNumberId().'/messages', [
+                'messaging_product' => 'whatsapp',
+                'status' => 'read',
+                'message_id' => $latest,
+                'typing_indicator' => ['type' => 'text'],
+            ]));
+        }
+    }
+
     public function profile(Conversation $conversation): array
     {
         return []; // WhatsApp includes the name in every webhook.

@@ -14,6 +14,7 @@ use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -47,6 +48,11 @@ class Inbox
      */
     public function record(Conversation $conversation, string $direction, string $externalId, Carbon $sentAt, array $content): Message
     {
+        // Left out when empty, so messages keep arriving on a server whose database is not updated yet.
+        if (($content['reply_to'] ?? null) === null) {
+            unset($content['reply_to']);
+        }
+
         return DB::transaction(function () use ($conversation, $direction, $externalId, $sentAt, $content) {
             $message = Message::firstOrCreate(['external_id' => $externalId], [
                 'conversation_id' => $conversation->id,
@@ -90,10 +96,48 @@ class Inbox
         // Late deliveries must not replace a newer preview.
         if (! $conversation->last_message_at || $message->sent_at->gte($conversation->last_message_at)) {
             $conversation->last_message_at = $message->sent_at;
-            $conversation->preview = ($message->direction === 'out' ? 'আপনি: ' : '').$message->preview();
+            $conversation->preview = $this->previewOf($message);
         }
 
         $conversation->save();
+    }
+
+    private function previewOf(Message $message): string
+    {
+        return ($message->direction === 'out' ? 'আপনি: ' : '').$message->preview();
+    }
+
+    /** @param string|null $emoji Null when the customer took the reaction back */
+    public function react(Channel $channel, string $customer, string $externalId, ?string $emoji): void
+    {
+        $message = Message::with('conversation')->firstWhere('external_id', $externalId);
+        $conversation = $message?->conversation;
+
+        // Our own reactions, made in another app, arrive here too.
+        if (! $conversation || $conversation->channel !== $channel || ! in_array($customer, [$conversation->external_id, $conversation->phone], true)) {
+            return;
+        }
+
+        $message->update(['reaction' => $emoji === null ? null : mb_substr($emoji, 0, 8)]);
+
+        $latest = $conversation->messages()->orderByDesc('sent_at')->orderByDesc('id')->first();
+        $conversation->update(['preview' => $emoji === null ? $this->previewOf($latest) : Str::limit("{$emoji} দিয়েছে: ".$message->preview(), 120)]);
+    }
+
+    /** A courtesy only, so a channel that refuses is left alone for a while and nobody is bothered. */
+    public function showTyping(Conversation $conversation): void
+    {
+        $refused = 'typing-refused:'.$conversation->channel->value;
+
+        if (! $conversation->canReply() || Cache::has($refused)) {
+            return;
+        }
+
+        try {
+            $this->channels->for($conversation)->showTyping($conversation);
+        } catch (ChannelException) {
+            Cache::put($refused, true, now()->addMinutes(10));
+        }
     }
 
     public function sendText(Conversation $conversation, User $user, string $text): Message

@@ -17,6 +17,9 @@ interface ChannelDriver
     /** Sends the voice recording stored on the message and returns the channel's message id. */
     public function sendAudio(Conversation $conversation, Message $message): string;
 
+    /** Shows the customer that an answer is being written, for some twenty seconds. */
+    public function showTyping(Conversation $conversation): void;
+
     /** @return array{name?: ?string, username?: ?string, picture?: ?string} */
     public function profile(Conversation $conversation): array;
 

@@ -125,6 +125,28 @@ class InboxTest extends TestCase
         $this->assertSame('sent', Message::sole()->status);
     }
 
+    public function test_typing_is_shown_to_the_customer_on_each_channel(): void
+    {
+        Http::fake(['*' => Http::response(['success' => true])]);
+        $whatsapp = $this->chat(['channel' => 'whatsapp', 'phone' => '88017']);
+        $whatsapp->messages()->create(['direction' => 'in', 'external_id' => 'wamid.1', 'body' => 'hi', 'status' => 'received', 'sent_at' => now()]);
+
+        foreach ([$this->chat(), $this->chat(['channel' => 'instagram']), $whatsapp] as $chat) {
+            $this->postJson(route('chat.typing', $chat))->assertNoContent();
+        }
+
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/me/messages') && $r->data() === ['recipient' => ['id' => 'CUST'], 'sender_action' => 'typing_on']);
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/77/messages') && $r['sender_action'] === 'typing_on');
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/111/messages') && $r['message_id'] === 'wamid.1' && $r['typing_indicator'] === ['type' => 'text']);
+    }
+
+    public function test_typing_is_not_sent_once_the_window_is_closed(): void
+    {
+        $this->postJson(route('chat.typing', $this->chat(['last_inbound_at' => now()->subHours(25)])))->assertNoContent();
+
+        Http::assertNothingSent();
+    }
+
     public function test_closed_window_blocks_sending(): void
     {
         $this->postJson(route('chat.send', $this->chat(['last_inbound_at' => now()->subHours(25)])), ['body' => 'hi'])->assertUnprocessable();

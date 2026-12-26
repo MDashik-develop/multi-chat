@@ -10,6 +10,7 @@ use App\Services\AiAssistant;
 use App\Services\Inbox;
 use App\Services\QueueAfterResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 
@@ -89,6 +90,13 @@ class InboxController extends Controller
         return $request->expectsJson() ? response()->json(['ok' => true]) : redirect()->route('chat', $conversation);
     }
 
+    public function typing(Conversation $conversation): Response
+    {
+        $this->inbox->showTyping($conversation);
+
+        return response()->noContent();
+    }
+
     public function update(Request $request, Conversation $conversation)
     {
         $data = $request->validate([
@@ -157,6 +165,9 @@ class InboxController extends Controller
             'moreConversations' => $conversations->count() > $listLimit ? $listLimit + self::PAGE : null,
             'conversation' => $conversation?->load('assignee'),
             'messages' => $messages->take($limit)->reverse()->values(),
+            // The messages being answered, which may be older than the ones on the page.
+            'quoted' => $messages->pluck('reply_to')->filter()->isEmpty() ? collect() : $conversation->messages()->with('user')
+                ->whereIn('external_id', $messages->pluck('reply_to')->filter()->unique())->get()->keyBy('external_id'),
             'olderLimit' => $messages->count() > $limit ? $limit + self::PAGE : null,
             'aiIsOn' => $conversation !== null && app(AiAssistant::class)->isOnForChannel($conversation->channel),
             'staff' => $conversation ? User::where('is_active', true)->orWhere('id', $conversation->assigned_to)->orderBy('name')->get() : collect(),

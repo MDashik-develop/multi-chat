@@ -25,6 +25,8 @@ class DemoDriver implements ChannelDriver
         return 'demo.'.Str::uuid();
     }
 
+    public function showTyping(Conversation $conversation): void {}
+
     public function profile(Conversation $conversation): array
     {
         return [];

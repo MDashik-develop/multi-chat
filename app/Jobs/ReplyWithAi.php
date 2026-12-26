@@ -59,6 +59,7 @@ class ReplyWithAi implements ShouldQueue
             return 'এক ঘণ্টায় '.self::MAX_PER_HOUR.'টা উত্তর হয়ে গেছে, তাই স্টাফকে দিয়েছে';
         }
 
+        $inbox->showTyping($conversation);
         $this->listen($assistant, $conversation);
 
         try {

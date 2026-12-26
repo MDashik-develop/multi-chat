@@ -65,7 +65,7 @@
                 <div class="border-t border-line bg-surface px-2 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] md:px-4">
                     <div id="window">@include('partials.window')</div>
                     <p id="reply-error" role="alert" class="px-2 text-sm text-danger">{{ $errors->first() }}</p>
-                    <form id="reply" method="post" action="{{ route('chat.send', $conversation) }}" enctype="multipart/form-data">
+                    <form id="reply" data-typing="{{ route('chat.typing', $conversation, false) }}" method="post" action="{{ route('chat.send', $conversation) }}" enctype="multipart/form-data">
                         @csrf
                         <div id="picked" hidden class="mb-2 flex items-center gap-3 px-2 text-sm text-soft">
                             <img alt="" class="size-14 rounded-lg object-cover"><span class="min-w-0 truncate"></span>

@@ -74,6 +74,7 @@
                             <li><code>message_deliveries</code>: মেসেজ পৌঁছেছে কি না</li>
                             <li><code>message_reads</code>: মেসেজ দেখেছে কি না</li>
                             <li><code>message_echoes</code>: অন্য অ্যাপ থেকে দেওয়া রিপ্লাই</li>
+                            <li><code>message_reactions</code>: কাস্টমারের রিঅ্যাকশন ❤️</li>
                         </ul>
                     </x-step>
                     <x-step title="Page যোগ করে token নিন">
@@ -152,11 +153,12 @@
                     <x-step title="3. Configure webhooks">
                         <p>“কানেক্টেড” দেখালেও এটা না করলে মেসেজ আসবে না। এই দুইটা মান দিয়ে <b>Verify and save</b> চাপুন:</p>
                         @include('partials.webhook')
-                        <p>সেভ হলে নিচে field-এর তালিকা আসবে। ডান পাশের <b>Subscribe</b> কলামে এই তিনটার সুইচ চালু করুন, লেখা বদলে <b>Subscribed</b> হবে:</p>
+                        <p>সেভ হলে নিচে field-এর তালিকা আসবে। ডান পাশের <b>Subscribe</b> কলামে এগুলোর সুইচ চালু করুন, লেখা বদলে <b>Subscribed</b> হবে:</p>
                         <ul>
                             <li><code>messages</code>: নতুন মেসেজ। এটা না থাকলে কিছুই আসবে না</li>
                             <li><code>messaging_postbacks</code>: বোতামে চাপ</li>
                             <li><code>messaging_seen</code>: মেসেজ দেখেছে কি না</li>
+                            <li><code>message_reactions</code>: কাস্টমারের রিঅ্যাকশন ❤️</li>
                         </ul>
                         <p>বাকিগুলো বন্ধ থাকুক। <b>4. Complete App Review</b> শুধু নিজের Instagram-এর জন্য হলে লাগে না।</p>
                     </x-step>

@@ -49,6 +49,11 @@ class InstagramDriver extends MetaDriver
         ]]);
     }
 
+    public function showTyping(Conversation $conversation): void
+    {
+        $this->typingOn($conversation, '/'.$this->accountId().'/messages');
+    }
+
     public function profile(Conversation $conversation): array
     {
         $data = $this->profileFields($conversation, 'name,username');
@@ -94,7 +99,7 @@ class InstagramDriver extends MetaDriver
     public function subscribe(): void
     {
         $this->call(fn ($http) => $http->post('/'.$this->accountId().'/subscribed_apps', [
-            'subscribed_fields' => 'messages,messaging_postbacks,messaging_seen',
+            'subscribed_fields' => 'messages,messaging_postbacks,messaging_seen,message_reactions',
         ]));
     }
 }
