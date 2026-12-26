@@ -265,6 +265,37 @@ class AiApiTest extends TestCase
         $this->assertStringContainsString('2250', end($asked)['content']);
     }
 
+    /** @return array<string, mixed> The customer's question as the AI gets it */
+    private function askAbout(Conversation $conversation, string $quotedId): array
+    {
+        $conversation->messages()->create(['direction' => 'in', 'external_id' => 'q', 'reply_to' => $quotedId, 'body' => 'এটার দাম কত?', 'status' => 'received', 'sent_at' => now()->addSecond()]);
+        Http::swap(new Factory);
+        Http::fake(['*' => Http::response(['choices' => [['message' => ['content' => 'জি']]]])]);
+        app(AiAssistant::class)->answer($conversation);
+        $asked = Http::recorded()[0][0]['messages'];
+
+        return end($asked);
+    }
+
+    public function test_ai_sees_the_quoted_picture_itself_when_its_product_is_not_known(): void
+    {
+        $conversation = $this->answerWithPicture(UploadedFile::fake()->image('shirt.jpg')->getContent());
+        $picture = $conversation->messages()->where('type', 'image')->sole();
+        $picture->update(['about' => null]);
+
+        $question = $this->askAbout($conversation, $picture->external_id);
+
+        $this->assertSame(['type' => 'text', 'text' => '[in reply to: [photo]] এটার দাম কত?'], $question['content'][0]);
+        $this->assertSame('data:image/jpeg;base64,'.base64_encode(Storage::get($picture->media_path)), $question['content'][1]['image_url']['url']);
+    }
+
+    public function test_ai_is_told_when_the_quoted_message_cannot_be_found(): void
+    {
+        $conversation = $this->answerWithPicture(UploadedFile::fake()->image('shirt.jpg')->getContent());
+
+        $this->assertSame('[in reply to: unknown message] এটার দাম কত?', $this->askAbout($conversation, 'gone')['content']);
+    }
+
     public function test_pictures_are_matched_to_their_own_product(): void
     {
         $images = new AiImages;
