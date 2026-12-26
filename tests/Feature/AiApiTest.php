@@ -118,7 +118,7 @@ class AiApiTest extends TestCase
         ]);
 
         $this->assertSame('পাইনি', $this->ask()->text);
-        $this->assertCount(3, Http::recorded(fn ($request) => str_contains($request->url(), 'shop.example')));
+        $this->assertCount(4, Http::recorded(fn ($request) => str_contains($request->url(), 'shop.example')));
     }
 
     public function test_switched_off_api_is_not_offered(): void

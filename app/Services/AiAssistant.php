@@ -27,8 +27,8 @@ class AiAssistant
 
     private const HISTORY = 14;
 
-    /** Rounds of looking things up before the AI has to answer with what it has. */
-    private const MAX_LOOKUP_ROUNDS = 3;
+    /** Rounds of looking things up before the AI has to answer: product, delivery charge, order, invoice. */
+    private const MAX_LOOKUP_ROUNDS = 4;
 
     private const MAX_LOOKUPS_PER_ROUND = 3;
 

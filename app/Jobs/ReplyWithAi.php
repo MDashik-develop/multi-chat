@@ -30,7 +30,7 @@ class ReplyWithAi implements ShouldQueue
     /** The host may kill the process halfway. Trying again is safe: a chat that has an answer is skipped. */
     public int $tries = 2;
 
-    /** Up to four AI calls with lookups in between. Must stay below the queue's retry_after. */
+    /** Up to five AI calls with lookups in between. Must stay below the queue's retry_after. */
     public int $timeout = 220;
 
     public bool $deleteWhenMissingModels = true;
