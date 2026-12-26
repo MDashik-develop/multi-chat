@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AiApiController;
 use App\Http\Controllers\AiController;
+use App\Http\Controllers\AiUsageController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AvatarController;
 use App\Http\Controllers\DashboardController;
@@ -47,6 +48,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/update-database', [SettingsController::class, 'updateDatabase'])->name('database.update');
 
         Route::get('/ai', [AiController::class, 'edit'])->name('ai');
+        Route::get('/ai/usage', AiUsageController::class)->name('ai.usage');
         Route::put('/ai', [AiController::class, 'update'])->name('ai.update');
         Route::post('/ai/try', [AiController::class, 'tryOut'])->middleware('throttle:20,1')->name('ai.try');
         Route::post('/ai/instructions', [AiController::class, 'storeInstruction'])->name('ai.instructions.store');

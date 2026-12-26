@@ -94,7 +94,7 @@ class ReplyWithAi implements ShouldQueue
                 $audio = $voice->media_path ? Storage::get($voice->media_path) : null;
 
                 if ($audio !== null) {
-                    $voice->update(['transcript' => app(AiClient::class)->transcribe($audio, $voice->media_mime)]);
+                    $voice->update(['transcript' => app(AiClient::class)->transcribe($audio, $voice->media_mime, $conversation->id)]);
                 }
             } catch (AiException $e) {
                 $assistant->rememberError($e);

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\AiProvider;
+use App\Enums\AiTask;
 use App\Enums\Channel;
 use App\Models\AiApi;
 use App\Models\AiInstruction;
@@ -82,13 +83,13 @@ class AiAssistant
                 'content' => $this->describe($message),
             ]);
 
-        return $this->ask($history);
+        return $this->ask($history, AiTask::Reply, $conversation->id);
     }
 
     /** Lets the owner try the instructions without a customer. @throws AiException */
     public function tryOut(string $question): AiAnswer
     {
-        return $this->ask(collect([['role' => 'user', 'content' => $question]]));
+        return $this->ask(collect([['role' => 'user', 'content' => $question]]), AiTask::TryOut);
     }
 
     private function describe(Message $message): string
@@ -103,7 +104,7 @@ class AiAssistant
     }
 
     /** @param Collection<int, array{role: string, content: string}> $history */
-    private function ask(Collection $history): AiAnswer
+    private function ask(Collection $history, AiTask $task, ?int $conversationId = null): AiAnswer
     {
         $instructions = AiInstruction::where('is_active', true)->orderBy('id')->get()
             ->map(fn (AiInstruction $item): string => "## {$item->title}\n{$item->body}")->join("\n\n");
@@ -118,7 +119,7 @@ class AiAssistant
         ];
         $lookups = [];
         $images = new AiImages;
-        $text = trim($this->converse($messages, $lookups, $images));
+        $text = trim($this->converse($messages, $lookups, $images, $task, $conversationId));
         preg_match_all('/\[IMAGE:?\s*(img_\d+)\s*\]/i', $text, $wanted);
         $links = array_unique(array_filter(array_map($images->url(...), $wanted[1])));
 
@@ -136,7 +137,7 @@ class AiAssistant
      * @param  list<array<string, mixed>>  $messages
      * @param  list<string>  $lookups  Filled with what was looked up
      */
-    private function converse(array $messages, array &$lookups, AiImages $images): string
+    private function converse(array $messages, array &$lookups, AiImages $images, AiTask $task, ?int $conversationId): string
     {
         $apis = AiApi::where('is_active', true)->orderBy('id')->get()->keyBy(fn (AiApi $api): string => $this->apis->functionName($api));
         $tools = $apis->map(fn (AiApi $api): array => $this->apis->describe($api))->values()->all();
@@ -145,7 +146,7 @@ class AiAssistant
 
         for ($round = 0; ; $round++) {
             $seconds = max(5, min(self::CALL_SECONDS, (int) now()->diffInSeconds($deadline)));
-            $reply = $this->client->chat($messages, $tools, mayCall: $round < self::MAX_LOOKUP_ROUNDS, seconds: $seconds);
+            $reply = $this->client->chat($messages, $tools, mayCall: $round < self::MAX_LOOKUP_ROUNDS, seconds: $seconds, task: $task, conversationId: $conversationId);
             $calls = $reply['tool_calls'] ?? [];
 
             if ($calls === [] || $round >= self::MAX_LOOKUP_ROUNDS) {

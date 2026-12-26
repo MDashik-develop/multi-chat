@@ -5,6 +5,7 @@
             <div class="flex flex-wrap items-center gap-3">
                 <h1 class="text-2xl font-semibold">My AI</h1>
                 <span class="rounded-full px-3 py-0.5 text-sm {{ $isEnabled ? 'bg-brand/15 text-brand' : 'bg-line text-soft' }}">{{ $isEnabled ? 'চালু, '.$active->label().' দিয়ে' : 'বন্ধ' }}</span>
+                <a href="{{ route('ai.usage') }}" class="btn-quiet ml-auto flex items-center gap-2 text-sm"><x-icon name="dashboard" />AI-এর হিসাব</a>
             </div>
             <x-flash />
             @if ($lastError)

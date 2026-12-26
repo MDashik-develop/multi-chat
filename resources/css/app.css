@@ -25,6 +25,7 @@
 
     /* Chart fills. Checked for colour-blind separation; every bar also has a name. */
     --color-chart: #08816a;
+    --color-chart-second: #d08a1e;
     --color-chart-messenger: #2f6fb8;
     --color-chart-instagram: #d4629b;
     --color-chart-whatsapp: #1c7a48;
@@ -50,6 +51,7 @@
     --color-whatsapp: #8dd0a6;
     --color-on-badge: #14231e;
     --color-chart: #35a88a;
+    --color-chart-second: #c98a2c;
     --color-chart-messenger: #5a94da;
     --color-chart-instagram: #dc77a8;
     --color-chart-whatsapp: #2b8f5a;

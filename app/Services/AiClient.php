@@ -3,8 +3,11 @@
 namespace App\Services;
 
 use App\Enums\AiProvider;
+use App\Enums\AiTask;
+use App\Models\AiUsage;
 use App\Models\Setting;
 use Closure;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -44,13 +47,17 @@ class AiClient
      *
      * @throws AiException
      */
-    public function chat(array $messages, array $tools, bool $mayCall, int $seconds): array
+    public function chat(array $messages, array $tools, bool $mayCall, int $seconds, AiTask $task, ?int $conversationId): array
     {
         $response = $this->send($seconds, fn (PendingRequest $request, string $url): Response => $request->post($url.'/chat/completions', [
             'model' => $this->model(),
             'messages' => $messages,
             ...($tools === [] ? [] : ['tools' => $tools, 'tool_choice' => $mayCall ? 'auto' : 'none']),
         ]));
+
+        // Thinking is billed as output, but some providers count it only in the total.
+        $input = (int) $response->json('usage.prompt_tokens');
+        $this->remember($task, $conversationId, $this->model(), $input, max((int) $response->json('usage.completion_tokens'), (int) $response->json('usage.total_tokens') - $input));
 
         $reply = $response->json('choices.0.message');
 
@@ -68,7 +75,7 @@ class AiClient
      *
      * @throws AiException
      */
-    public function transcribe(string $audio, string $mime): string
+    public function transcribe(string $audio, string $mime, ?int $conversationId): string
     {
         [$type, $extension] = self::AUDIO[$mime] ?? throw new AiException("এই ধরনের ভয়েস ({$mime}) AI শুনতে পারে না।");
 
@@ -77,16 +84,25 @@ class AiClient
         }
 
         $text = $this->provider() === AiProvider::Gemini
-            ? $this->transcribeWithGemini($audio, $type)
-            : (string) $this->send(self::TRANSCRIBE_SECONDS, fn (PendingRequest $request, string $url): Response => $request
-                ->attach('file', $audio, 'voice.'.$extension, ['Content-Type' => $type])
-                ->post($url.'/audio/transcriptions', ['model' => self::GPT_TRANSCRIBER]))->json('text');
+            ? $this->transcribeWithGemini($audio, $type, $conversationId)
+            : $this->transcribeWithGpt($audio, $type, $extension, $conversationId);
 
         return str_contains($text, self::UNCLEAR) ? '' : trim($text);
     }
 
+    private function transcribeWithGpt(string $audio, string $type, string $extension, ?int $conversationId): string
+    {
+        $response = $this->send(self::TRANSCRIBE_SECONDS, fn (PendingRequest $request, string $url): Response => $request
+            ->attach('file', $audio, 'voice.'.$extension, ['Content-Type' => $type])
+            ->post($url.'/audio/transcriptions', ['model' => self::GPT_TRANSCRIBER]));
+
+        $this->remember(AiTask::Voice, $conversationId, self::GPT_TRANSCRIBER, (int) $response->json('usage.input_tokens'), (int) $response->json('usage.output_tokens'));
+
+        return (string) $response->json('text');
+    }
+
     /** Gemini's chat format accepts only some audio types, its own format accepts all of them. */
-    private function transcribeWithGemini(string $audio, string $type): string
+    private function transcribeWithGemini(string $audio, string $type, ?int $conversationId): string
     {
         $response = $this->send(self::TRANSCRIBE_SECONDS, fn (PendingRequest $request, string $url): Response => $request
             ->withHeaders(['x-goog-api-key' => $this->key()])
@@ -95,7 +111,23 @@ class AiClient
                 ['inline_data' => ['mime_type' => $type, 'data' => base64_encode($audio)]],
             ]]]]), withToken: false);
 
+        $this->remember(AiTask::Voice, $conversationId, $this->model(), (int) $response->json('usageMetadata.promptTokenCount'),
+            (int) $response->json('usageMetadata.candidatesTokenCount') + (int) $response->json('usageMetadata.thoughtsTokenCount'));
+
         return collect($response->json('candidates.0.content.parts'))->reject(fn (array $part): bool => $part['thought'] ?? false)->pluck('text')->join('');
+    }
+
+    /** Bookkeeping must never cost a customer their answer, for instance before the database is updated. */
+    private function remember(AiTask $task, ?int $conversationId, string $model, int $input, int $output): void
+    {
+        try {
+            AiUsage::create([
+                'conversation_id' => $conversationId, 'task' => $task, 'provider' => $this->provider()->value,
+                'model' => Str::limit($model, 100, ''), 'input_tokens' => $input, 'output_tokens' => $output,
+            ]);
+        } catch (QueryException $e) {
+            Log::warning('AI usage was not saved', ['error' => $e->getMessage()]);
+        }
     }
 
     private function key(): string
